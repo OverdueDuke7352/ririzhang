@@ -312,6 +312,61 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
 .c-card+.c-card{margin-top:10px}.c-card{margin-top:0;background:var(--surface);border-radius:18px;padding:12px 14px;box-shadow:var(--shadow);animation:fadeUp .4s var(--ease) both}
 .c-card h5{margin:0 0 6px;font-size:13px;font-weight:600;color:var(--muted)}
 .c-chart svg{display:block;width:100%;height:auto;overflow:visible}
+.rp{padding:14px 14px 12px}
+.rp-h{display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin-bottom:10px}
+.rp-h b{font-size:17px;font-weight:700}.rp-h small{font-size:12px;color:var(--muted);font-family:var(--f-num)}
+.rp-k{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.rp-t{background:var(--soft);border-radius:14px;padding:9px 10px 8px;min-width:0}
+.rp-t small{display:block;font-size:11.5px;color:var(--muted)}
+.rp-t b{display:block;font-family:var(--f-num);font-size:19px;font-weight:600;line-height:1.35;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rp-s{display:block;font-size:11.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-family:var(--f-num)}
+.rp .up{color:var(--spend)}.rp .down{color:var(--accent)}
+.rp-sec{margin-top:16px}
+.rp-sec>h6{display:flex;justify-content:space-between;align-items:baseline;margin:0 0 8px;font-size:12.5px;font-weight:600;color:var(--muted)}
+.rp-sec>h6 span{font-weight:400;font-family:var(--f-num)}
+.rp-tk{color:var(--muted);font-weight:700;margin-right:2px}.rp-tk.g{color:var(--gold)}
+.rp-bar{position:relative;height:10px;border-radius:5px;background:var(--soft)}
+.rp-bar i{position:absolute;left:0;top:0;bottom:0;border-radius:5px;background:var(--accent);transform-origin:left;animation:rpGrow .9s var(--ease) both}
+.rp-bar i.ahead{background:var(--gold)}.rp-bar i.over{background:var(--spend)}
+.rp-bar em{position:absolute;top:-5px;bottom:-5px;width:2px;margin-left:-1px;border-radius:1px;background:var(--ink)}
+.rp-pl{display:flex;justify-content:space-between;margin-top:7px;font-size:12px;color:var(--muted);font-family:var(--f-num)}
+.rp-pl b{color:var(--ink);font-weight:600}
+.rp-pl .tk{display:inline-block;width:2px;height:11px;margin-right:6px;border-radius:1px;background:var(--ink);vertical-align:-1px}
+.rp-fc{margin:10px 0 0;padding:9px 11px;border-radius:12px;background:var(--soft);font-size:14px;line-height:1.55}
+.rp-fc b{font-family:var(--f-num)}
+.rp svg{display:block;width:100%;height:auto;overflow:visible}
+.rp .cl{stroke-dasharray:1000;animation:rpDraw 1.2s var(--ease) .1s both}
+.rp-lg{display:flex;flex-wrap:wrap;gap:4px 14px;margin-top:2px;font-size:11.5px;color:var(--muted)}
+.rp-lg span{display:inline-flex;align-items:center;gap:6px}
+.rp-lg i{width:16px;border-top:2.5px solid var(--accent)}
+.rp-lg i.p{border-top:2px dashed var(--muted)}.rp-lg i.b{border-top:2px dashed var(--gold)}.rp-lg i.f{border-top:2.5px dotted var(--accent)}
+.rp-c{display:grid;grid-template-columns:30px minmax(0,1fr) auto;align-items:center;gap:0 10px;padding:7px 0}
+.rp-c+.rp-c{border-top:1px solid var(--line)}
+.rp-c .ic{width:30px;height:30px;border-radius:9px}.rp-c .ic svg{width:16px;height:16px}
+.rp-c .n{font-size:14px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rp-c .n small{margin-left:6px;font-size:11.5px;color:var(--muted);font-weight:400;font-family:var(--f-num)}
+.rp-c .tr{position:relative;height:6px;border-radius:3px;background:var(--soft);margin-top:6px}
+.rp-c .tr i{position:absolute;left:0;top:0;bottom:0;border-radius:3px;transform-origin:left;animation:rpGrow .8s var(--ease) both}
+.rp-c .tr em{position:absolute;top:-3px;bottom:-3px;width:2px;margin-left:-1px;border-radius:1px;background:var(--muted)}
+.rp-c .tr u{position:absolute;top:-3px;bottom:-3px;width:2px;margin-left:-1px;border-radius:1px;background:var(--gold)}
+.rp-c .v{text-align:right;font-family:var(--f-num);white-space:nowrap}
+.rp-c .v b{display:block;font-size:14px;font-weight:600}.rp-c .v small{display:block;font-size:11.5px;color:var(--muted)}
+.rp-c.more{grid-template-columns:30px 1fr auto;color:var(--muted);font-size:13px}
+.rp-hb{display:flex;flex-wrap:wrap;gap:6px}
+.rp-hb span{display:inline-flex;align-items:center;gap:6px;padding:5px 10px 5px 5px;border-radius:999px;background:var(--soft);font-size:13px}
+.rp-hb span .ic{width:24px;height:24px;border-radius:50%}.rp-hb span .ic svg{width:13px;height:13px}
+.rp-hb b{font-family:var(--f-num);font-weight:600}
+.rp-wk{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:6px 10px;font-size:13px;margin-bottom:10px}
+.rp-wk .tr{height:8px;border-radius:4px;background:var(--soft);position:relative}
+.rp-wk .tr i{position:absolute;left:0;top:0;bottom:0;border-radius:4px;background:var(--accent);transform-origin:left;animation:rpGrow .8s var(--ease) both}
+.rp-wk .tr i.we{background:var(--gold)}
+.rp-wk b{font-family:var(--f-num);font-weight:600;text-align:right}
+.rp-li{display:grid;grid-template-columns:38px minmax(0,1fr) auto;gap:8px;align-items:baseline;padding:5px 0;font-size:14px}
+.rp-li small{color:var(--muted);font-family:var(--f-num);font-size:12px}
+.rp-li span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rp-li b{font-family:var(--f-num);font-weight:600}
+@keyframes rpGrow{from{transform:scaleX(0)}}
+@keyframes rpDraw{from{stroke-dashoffset:1000}to{stroke-dashoffset:0}}
 .c-row{display:flex;align-items:center;gap:10px;padding:9px 0}
 .c-row+.c-row{border-top:1px solid var(--line)}
 .c-row .ic{width:34px;height:34px;border-radius:10px;flex:none}
@@ -2604,15 +2659,15 @@ function closeRecap(){ $("#story").hidden=true; $("#stCf").replaceChildren(); do
 })();
 
 /* ---------- nav ---------- */
-function go(view){
+function go(view,live){
   if(view===S.view) return;
   S.view=view; S.anim=true;
   ["list","cal","stats","set"].forEach(v=>{ const e=$("#view-"+v); e.hidden=v!==view; if(v===view){ e.className="stage"; void e.offsetWidth; } });
   document.querySelectorAll(".tab").forEach(t=>t.dataset.view===view?t.setAttribute("aria-current","page"):t.removeAttribute("aria-current"));
   document.documentElement.dataset.v=view;
-  syncLens(true);
+  if(!live) syncLens(true);
   ["#quick","#recapS","#oweCard","#insights","#tools"].forEach(s=>delete $(s).dataset.sig);
-  render(); window.scrollTo({top:0,behavior:reduce?"auto":"smooth"});
+  render(); window.scrollTo({top:0,behavior:reduce||live?"auto":"smooth"});
 }
 function syncLens(move){
   const L=$("#tlens"), t=document.querySelector('.tab[aria-current="page"]'); if(!L||!t) return;
@@ -2631,7 +2686,7 @@ function shiftMonth(d){
   watchMonth();
 }
 document.querySelectorAll(".tab").forEach(t=>t.onclick=()=>go(t.dataset.view));
-// drag along the tab bar: the lens follows the finger and lands on the tab where it is let go
+// drag along the tab bar: the lens follows the finger and the page switches the moment it crosses a tab
 { const cap=$(".tcap"), L=$("#tlens"); let st=null, eat=false;
   const tabs=()=>[...cap.querySelectorAll(".tab")];
   const near=x=>{ const r=cap.getBoundingClientRect(); let best=null,bd=1e9; tabs().forEach(t=>{ const d=Math.abs(r.left+t.offsetLeft+t.offsetWidth/2-x); if(d<bd){ bd=d; best=t; } }); return best; };
@@ -2641,14 +2696,14 @@ document.querySelectorAll(".tab").forEach(t=>t.onclick=()=>go(t.dataset.view));
     if(!st||e.pointerId!==st.id) return;
     if(!st.drag){ if(Math.abs(e.clientX-st.x)<7) return; st.drag=true; try{ cap.setPointerCapture(e.pointerId); }catch(_){} cap.classList.add("dragging"); L.classList.add("drag"); }
     place(e.clientX);
-    const h=near(e.clientX); if(h!==st.hov){ if(st.hov) st.hov.classList.remove("hov"); h.classList.add("hov"); st.hov=h; try{ navigator.vibrate&&navigator.vibrate(5); }catch(_){} }
+    const h=near(e.clientX); if(h!==st.hov){ if(st.hov) st.hov.classList.remove("hov"); h.classList.add("hov"); st.hov=h; try{ navigator.vibrate&&navigator.vibrate(5); }catch(_){}
+      if(h.dataset.view!==S.view) go(h.dataset.view,true); }
   });
   const end=e=>{
     if(!st||e.pointerId!==st.id) return; const s=st; st=null; if(!s.drag) return;
     cap.classList.remove("dragging"); L.classList.remove("drag"); if(s.hov) s.hov.classList.remove("hov");
     eat=true; setTimeout(()=>{ eat=false; },60);
-    const t=e.type==="pointercancel"?null:near(e.clientX);
-    if(t&&t.dataset.view!==S.view) go(t.dataset.view); else syncLens(true);
+    syncLens(true);
   };
   cap.addEventListener("pointerup",end); cap.addEventListener("pointercancel",end);
   cap.addEventListener("click",e=>{ if(eat){ e.stopPropagation(); e.preventDefault(); } },true);
@@ -3626,6 +3681,14 @@ function renderTools(){
     const b=el("button","tool"+(live?" live":"")), d=el("div"); d.append(el("b","",l),el("small","",s)); b.append(icon(i,PALETTE[c]),d); b.onclick=fn; T.append(b); });
 }
 
+/* 月底預估：固定收支照規則補上，日常花費照目前的速度；月初容易被一兩筆大的帶偏，所以和上個月的日常速度混合 */
+function projectMonth(y,m,E,PE,days){
+  const dim=new Date(y,m,0).getDate(), [py,pm]=prevOf(y,m), pdim=new Date(py,pm,0).getDate(), k=mkey(y,m);
+  const exp=sum(E), rate=days?(exp-sum(E.filter(i=>i.rid)))/days:0, prate=PE.length?(sum(PE)-sum(PE.filter(i=>i.rid)))/pdim:0;
+  const w=PE.length>=10?Math.max(.35,days/dim):1; let pending=0;
+  (S.settings.rec||[]).forEach(r=>{ if(r.type==="inc"||(r.from&&k<r.from)) return; if(Math.min(r.day,dim)>days) pending+=r.amount; });
+  return {proj:days?Math.round(exp+(w*rate+(1-w)*prate)*(dim-days)+pending):exp,rate,prate,pending};
+}
 /* ---------- insights (stats) ---------- */
 function calcInsights(){
   const since=sinceDate(), td=todayStr(); if(!since) return [];
@@ -3638,7 +3701,7 @@ function calcInsights(){
     else if(base>=300&&cur<=base*.6&&base-cur>=200) out.push({k:"dn",cat,cur,base,pct:Math.round((1-cur/base)*100),r}); });
   out.sort((a,b)=>Math.abs(b.cur-b.base)-Math.abs(a.cur-a.base));
   const res=out.slice(0,2), B=S.settings.budget||0, dIn=new Date(S.y,S.m,0).getDate(), dn=new Date().getDate();
-  if(B&&dn>=5){ const e=sum(S.items.filter(i=>i.type!=="inc")), proj=Math.round(e/dn*dIn); if(proj>B*1.05) res.unshift({k:"pace",proj,B}); }
+  if(B&&dn>=5){ const [py,pm]=prevOf(S.y,S.m), PE=itemsOf(H.docs&&H.docs[mkey(py,pm)]).filter(i=>i.type!=="inc"), proj=projectMonth(S.y,S.m,S.items.filter(i=>i.type!=="inc"),PE,dn).proj; if(proj>B*1.05) res.unshift({k:"pace",proj,B}); }
   return res.slice(0,3);
 }
 function insCard(x){
@@ -3912,15 +3975,27 @@ function chatPre(){
     "每月預算："+(B?"NT$"+fmt(B):"未設定")+"\n分類預算："+(cb||"未設定")+"\n固定收支（App 每月自動記）："+(rec||"沒有")+"\n\n"+
     "工具：\n"+
     "- query_ledger：查帳。任何和金額、次數、日期有關的回答都要先查，不可以猜或編。\n"+
+    "- month_report：畫出某個月的月報卡（支出、結餘、日均、預算進度、月底預估、每日累積支出曲線、分類和上月比較、平日週末、常買的東西、最大筆），並回傳同樣的數字。\n"+
     "- show_chart：在回答裡畫一張圖。比較分類或看趨勢時用，一次回答最多兩張。\n"+
     "- propose_entries：使用者想記帳時用（包括附上的收據照片）。不會直接存，使用者要在卡片上確認。\n"+
     "- propose_recurring：提出要加進固定收支的項目，使用者會逐項確認，從下個月開始自動記。\n"+
     "- propose_budget：提出預算建議，使用者確認後才套用。\n\n"+
-    "寫月報時：查該月和前一個月（分類、每日），內容依序是一句總結、三個有數字的重點觀察、兩到三個下個月做得到的具體建議，再畫一張分類圖。\n"+
+    "寫月報或問某個月花得怎樣時：先呼叫 month_report。卡片已經把數字和圖都畫好了，文字只寫卡片看不出來的東西，整份 220 字以內：\n"+
+    "第一行：一句話結論（花得比時間快或慢、主因是什麼）。\n"+
+    "**為什麼**：2 到 3 點，說明數字背後的原因，例如多出來的錢是哪幾筆、哪個習慣累積起來最多；需要細節就用 query_ledger 查明細，不要重複卡片上的總數。\n"+
+    "**下個月這樣做**：2 到 3 點，每點都要有具體的次數或金額，以及大約能省多少（例如「飲料一週少買 2 杯，一個月省約 NT$400」）。如果建議和預算有關，最後再用 propose_budget 讓使用者一鍵套用。\n"+
+    "不要再另外畫分類圖。\n"+
     "找固定支出時：查最近六個月，用 group_by note 和 month 找出幾乎每個月都出現、金額接近的支出或收入（訂閱、月租、房租、保險、薪水），排除已經在固定收支裡的，用 propose_recurring 提出，day 用最常出現的那天。\n"+
-    "格式：只用粗體和條列，不要用表格、標題或程式碼區塊；金額加千分位。卡片上已經列出的內容不用在文字裡重複。";
+    "格式：只用粗體和條列，不要用表格、標題或程式碼區塊；金額加千分位。卡片上已經列出的內容不用在文字裡重複。絕對不要輸出任何 HTML 標籤（例如 <br>、<b>），要換行就直接換行。";
 }
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+// 模型有時會吐 HTML（例如 <br>）：轉成換行或拿掉，畫面上永遠不出現標籤
+function untag(t){
+  return String(t==null?"":t)
+    .replace(/<br\s*\/?>/gi,"\n").replace(/<li\b[^>]*>/gi,"\n- ").replace(/<\/?(?:p|div|ul|ol|li|tr|table|h[1-6])\b[^>]*>/gi,"\n")
+    .replace(/<\/?(?:b|strong)>/gi,"**").replace(/<\/?[a-z][a-z0-9]*(?:\s[^<>]*)?\/?>/gi,"").replace(/<\/?[a-z][^<>]*$/i,"")
+    .replace(/&nbsp;/g," ").replace(/&lt;/g,"<").replace(/&gt;/g,">").replace(/&quot;/g,'"').replace(/&#39;/g,"'").replace(/&amp;/g,"&");
+}
 function chartSVG(kind,labels,values){
   const n=values.length, mx=Math.max(1,...values.map(v=>Math.abs(v)));
   if(kind==="donut"){
@@ -3941,12 +4016,132 @@ function chartSVG(kind,labels,values){
   labels.forEach((l,i)=>{ if(i%step) return; s+='<text x="'+(pl+bw*i+bw/2)+'" y="'+(H-6)+'" font-size="10" text-anchor="middle" fill="var(--muted)">'+esc(String(l).slice(0,5))+'</text>'; });
   return s+'</svg>';
 }
+function chartCard(q){
+  const labels=(Array.isArray(q.labels)?q.labels:[]).slice(0,31).map(l=>untag(l).trim()), values=(Array.isArray(q.values)?q.values:[]).slice(0,labels.length).map(v=>+v||0);
+  if(!values.length) return null;
+  const c=el("div","c-card c-chart"); if(q.title) c.append(el("h5","",untag(q.title).replace(/\s+/g," ").trim().slice(0,40)));
+  c.insertAdjacentHTML("beforeend",chartSVG(["bar","line","donut"].includes(q.kind)?q.kind:"bar",labels,values)); return c;
+}
+/* ---------- 月報卡：數字和圖在本機算好畫好，AI 只負責解讀和建議 ---------- */
+async function monthData(y,m){
+  const all=await chatItems(), k=mkey(y,m), [py,pm]=prevOf(y,m), pk=mkey(py,pm), ex=i=>i.type!=="inc";
+  const cur=all.filter(i=>keyOf(i.date)===k), prv=all.filter(i=>keyOf(i.date)===pk);
+  const dim=new Date(y,m,0).getDate(), pdim=new Date(py,pm,0).getDate(), t=new Date();
+  const isCur=y===t.getFullYear()&&m===t.getMonth()+1, future=y*12+m>t.getFullYear()*12+t.getMonth()+1;
+  const days=isCur?t.getDate():future?0:dim;
+  const E=cur.filter(ex), PE=prv.filter(ex), exp=sum(E), inc=sum(cur.filter(i=>i.type==="inc")), pexp=sum(PE);
+  const cum=(L,n)=>{ const d=new Array(n).fill(0); L.forEach(i=>{ const x=+i.date.slice(8,10)-1; if(x>=0&&x<n) d[x]+=i.amount; }); let a=0; return d.map(v=>a+=v); };
+  const cc=cum(E,dim).slice(0,Math.max(1,days)), pc=pexp?cum(PE,pdim):[];
+  // 本月還沒過完時，跟上個月「同一段日子」比才公平
+  const same=isCur?PE.filter(i=>+i.date.slice(8,10)<=days):PE, psame=sum(same);
+  const fixed=sum(E.filter(i=>i.rid)), pfixed=sum(PE.filter(i=>i.rid)), pj=projectMonth(y,m,E,PE,days), rate=pj.rate, prate=pj.prate, pending=isCur?pj.pending:0;
+  const proj=isCur?pj.proj:exp;
+  const by=L=>{ const o={}; L.forEach(i=>o[i.cat]=(o[i.cat]||0)+i.amount); return o; }, bc=by(E), pb=by(PE), ps=by(same), cb=S.settings.cb||{};
+  const cats=[...new Set(Object.keys(bc).concat(Object.keys(pb)))].map(c=>({cat:c,amt:bc[c]||0,prev:pb[c]||0,same:ps[c]||0,budget:+cb[c]||0})).sort((a,b)=>b.amt-a.amt||b.prev-a.prev);
+  // 平日、週末每天平均（不含固定收支）
+  let we=0,wd=0,nwe=0,nwd=0;
+  for(let i=1;i<=days;i++){ const w=new Date(y,m-1,i).getDay(); if(w===0||w===6) nwe++; else nwd++; }
+  E.forEach(i=>{ if(i.rid||+i.date.slice(8,10)>days) return; const w=new Date(i.date+"T00:00:00").getDay(); if(w===0||w===6) we+=i.amount; else wd+=i.amount; });
+  // 常買：同樣的備註出現 3 次以上
+  const nm={}; E.forEach(i=>{ if(i.rid) return; const n=(i.note||"").trim(); if(!n) return; const r=nm[n]||(nm[n]={note:n,cat:i.cat,count:0,amt:0}); r.count++; r.amt+=i.amount; });
+  const habits=Object.values(nm).filter(r=>r.count>=3).sort((a,b)=>b.amt-a.amt).slice(0,4);
+  const top=E.filter(i=>!i.rid).sort((a,b)=>b.amount-a.amount).slice(0,3);
+  return {y,m,py,pm,dim,pdim,days,isCur,exp,inc,pexp,psame,fixed,pfixed,rate,prate,pending,proj,budget:+S.settings.budget||0,cats,cc,pc,count:E.length,
+    wdAvg:nwd?wd/nwd:0,weAvg:nwe?we/nwe:0,nwd,nwe,habits,top};
+}
+function reportSVG(d){
+  const W=320,H=150,pt=16,pb=20,px=6,N=d.dim,B=d.budget,last=d.cc[d.cc.length-1]||0, pcs=d.pc.slice(0,N);
+  const mx=Math.max(1,last,d.isCur?d.proj:0,B,...pcs)*1.1, X=i=>px+(N>1?i/(N-1):0)*(W-px*2), Y=v=>H-pb-v/mx*(H-pb-pt);
+  let s='<svg viewBox="0 0 '+W+' '+H+'" role="img" aria-label="每日累積支出：本月 '+fmt(last)+(d.pexp?'，上月全月 '+fmt(d.pexp):'')+(B?'，預算 '+fmt(B):'')+'">';
+  [.5,1].forEach(f=>{ s+='<line x1="'+px+'" x2="'+(W-px)+'" y1="'+Y(mx/1.1*f)+'" y2="'+Y(mx/1.1*f)+'" stroke="var(--line)" stroke-dasharray="2 4"/>'; });
+  s+='<line x1="0" x2="'+W+'" y1="'+(H-pb)+'" y2="'+(H-pb)+'" stroke="var(--line)"/>';
+  if(B) s+='<line x1="'+X(0)+'" y1="'+Y(B/N)+'" x2="'+X(N-1)+'" y2="'+Y(B)+'" stroke="var(--gold)" stroke-width="1.8" stroke-dasharray="5 4"/><text x="'+(W-px)+'" y="'+(Y(B)-6)+'" font-size="10.5" text-anchor="end" fill="var(--gold)">預算 '+fmt(B)+'</text>';
+  if(pcs.length) s+='<polyline points="'+pcs.map((v,i)=>X(i)+","+Y(v)).join(" ")+'" fill="none" stroke="var(--muted)" stroke-width="1.6" stroke-dasharray="3 4" opacity=".75"/>';
+  if(d.days){
+    const pts=d.cc.map((v,i)=>X(i)+","+Y(v)), n=d.cc.length-1, lx=X(n), ly=Y(last);
+    s+='<path d="M'+X(0)+','+Y(0)+' L'+pts.join(" L")+' L'+lx+','+Y(0)+'Z" fill="var(--accent)" opacity=".1"/>';
+    s+='<polyline class="cl" pathLength="1000" points="'+pts.join(" ")+'" fill="none" stroke="var(--accent)" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>';
+    if(d.isCur&&d.days<N){ const fy=Y(d.proj); s+='<line x1="'+lx+'" y1="'+ly+'" x2="'+X(N-1)+'" y2="'+fy+'" stroke="var(--accent)" stroke-width="2.4" stroke-dasharray="0.1 5" stroke-linecap="round"/><circle cx="'+X(N-1)+'" cy="'+fy+'" r="3.5" fill="var(--surface)" stroke="var(--accent)" stroke-width="1.8"/>'; }
+    s+='<circle cx="'+lx+'" cy="'+ly+'" r="4.5" fill="var(--accent)" stroke="var(--surface)" stroke-width="2"/>';
+    const right=lx>W*.62; s+='<text x="'+(lx+(right?-8:8))+'" y="'+(ly-8)+'" font-size="12" font-weight="600" text-anchor="'+(right?"end":"start")+'" fill="var(--ink)">'+fmt(last)+'</text>';
+  }
+  [[0,"1"],[Math.floor((N-1)/2),String(Math.floor((N-1)/2)+1)],[N-1,String(N)]].forEach(([i,l])=>{ s+='<text x="'+X(i)+'" y="'+(H-5)+'" font-size="10" text-anchor="'+(i===0?"start":i===N-1?"end":"middle")+'" fill="var(--muted)">'+d.m+'/'+l+'</text>'; });
+  return s+'</svg>';
+}
+function reportCard(d){
+  const c=el("div","c-card rp"), B=d.budget, net=d.inc-d.exp, dp=d.psame?Math.round((d.exp-d.psame)/d.psame*100):null, part=d.isCur&&d.days<d.dim;
+  const sec=(title,aside)=>{ const x=el("div","rp-sec"), h=el("h6","",title); if(aside){ const a=el("span"); a.append(aside); h.append(a); } x.append(h); c.append(x); return x; };
+  const h=el("div","rp-h"); h.append(el("b","",(d.y!==now.getFullYear()?d.y+" 年 ":"")+d.m+" 月報告"),el("small","",d.isCur?d.m+"/1–"+d.m+"/"+d.days+"・還有 "+(d.dim-d.days)+" 天":d.m+"/1–"+d.m+"/"+d.dim)); c.append(h);
+  if(!d.days&&!d.count){ c.append(el("p","rp-fc","這個月還沒有紀錄。")); return c; }
+  // 三個重點數字
+  const k=el("div","rp-k");
+  const tile=(lab,val,sub,cls)=>{ const x=el("div","rp-t"); x.append(el("small","",lab),el("b","",val)); x.append(el("span","rp-s"+(cls?" "+cls:""),sub||" ")); k.append(x); };
+  tile("支出",fmt(d.exp),dp===null?"上月沒有紀錄":(part?"比同期 ":"比上月 ")+(dp>0?"▲":dp<0?"▼":"")+Math.abs(dp)+"%",dp>0?"up":dp<0?"down":"");
+  tile("結餘",(net<0?"−":"+")+fmt(Math.abs(net)),"收入 "+fmt(d.inc),net<0?"up":"");
+  tile(d.fixed?"日常每天":"每天平均",fmt(d.rate),d.pexp?"上月 "+fmt(d.prate):d.count+" 筆");
+  c.append(k);
+  // 預算進度：花掉的 % 和時間過了幾 %
+  if(B){
+    const pp=d.exp/B, tp=d.days/d.dim, x=sec("預算",fmt(d.exp)+" / "+fmt(B)), bar=el("div","rp-bar"), f=el("i",pp>1?"over":pp-tp>.05?"ahead":""), tick=el("em");
+    f.style.width=Math.min(100,pp*100)+"%"; tick.style.left=(tp*100)+"%"; bar.append(f); if(d.isCur) bar.append(tick); x.append(bar);
+    const pl=el("div","rp-pl"), a=el("span"), b=el("span"); a.append("花了 ",el("b","",Math.round(pp*100)+"%")); if(d.isCur) b.append(el("i","tk"),"月過 ",el("b","",Math.round(tp*100)+"%")); pl.append(a,b); x.append(pl);
+  }
+  // 月底預估 / 結算
+  const fc=el("p","rp-fc");
+  if(part){ fc.append("照目前的速度，月底大約 ",el("b","","NT$"+fmt(d.proj)));
+    if(B){ const o=d.proj-B; fc.append("，"); fc.append(o>0?el("b","up","會超出 "+fmt(o)):el("b","down","還能剩 "+fmt(-o))); const left=d.dim-d.days, room=B-d.exp; if(left>0) fc.append(room>0?"。接下來每天花 "+fmt(room/left)+" 以內就不會超支":"。預算已經用完了"); }
+    else if(d.pexp) fc.append("，上個月是 NT$"+fmt(d.pexp));
+    fc.append("。"); }
+  else if(B){ const o=d.exp-B; fc.append(o>0?el("b","up","超出預算 NT$"+fmt(o)):el("b","down","省下 NT$"+fmt(-o))); fc.append(d.pexp?"，上個月花了 NT$"+fmt(d.pexp)+"。":"。"); }
+  else if(d.pexp){ const o=d.exp-d.pexp; fc.append("比上個月",o>0?el("b","up","多花 NT$"+fmt(o)):el("b","down","少花 NT$"+fmt(-o)),"。"); }
+  if(fc.childNodes.length) c.append(fc);
+  // 累積支出曲線
+  const cx=sec("每天累積",""); cx.insertAdjacentHTML("beforeend",reportSVG(d));
+  const lg=el("div","rp-lg"), it=(cls,t)=>{ const sp=el("span"); sp.append(el("i",cls),t); lg.append(sp); };
+  it("","本月"); if(d.isCur&&d.days<d.dim) it("f","預估"); if(d.pc.length) it("p","上月"); if(B) it("b","預算平均線"); cx.append(lg);
+  // 分類和上月比較
+  const L=d.cats.filter(x=>x.amt>0||x.prev>0);
+  if(L.length){
+    const show=L.slice(0,6), rest=L.slice(6), mx=Math.max(1,...show.map(x=>Math.max(x.amt,x.prev,x.budget))), lg=document.createDocumentFragment();
+    lg.append("▲▼ 比上月"+(part?"同期":"")+"　"); const t1=el("b","rp-tk","┃"); lg.append(t1,(part?"上月全月":"上月")); if(show.some(x=>x.budget)){ lg.append("　"); lg.append(el("b","rp-tk g","┃"),"預算"); }
+    const cs=sec("分類",lg);
+    show.forEach(x=>{
+      const r=el("div","rp-c"), mid=el("div"), nm=el("div","n",x.cat), tr=el("div","tr"), f=el("i"), col=catOf("exp",x.cat).color, over=x.budget&&x.amt>x.budget;
+      if(d.exp) nm.append(el("small","",Math.round(x.amt/d.exp*100)+"%"));
+      f.style.width=(x.amt/mx*100)+"%"; f.style.background=over?"var(--spend)":col; tr.append(f);
+      if(x.prev){ const e=el("em"); e.style.left=(x.prev/mx*100)+"%"; tr.append(e); }
+      if(x.budget){ const u=el("u"); u.style.left=(x.budget/mx*100)+"%"; tr.append(u); }
+      mid.append(nm,tr);
+      const v=el("div","v"), df=x.amt-x.same; v.append(el("b","",fmt(x.amt)));
+      v.append(x.same||x.prev?el("small",df>0?"up":df<0?"down":"",df?(df>0?"▲":"▼")+fmt(Math.abs(df)):"持平"):el("small","","新的"));
+      r.append(catIcon("exp",x.cat),mid,v); cs.append(r);
+    });
+    if(rest.length){ const r=el("div","rp-c more"); r.append(el("span"),el("span","","其他 "+rest.length+" 類"),el("span","",fmt(sum(rest.map(x=>({amount:x.amt})))))); cs.append(r); }
+  }
+  // 習慣：平日 vs 週末、常買的東西
+  if(d.nwd&&d.nwe&&(d.wdAvg||d.weAvg)){
+    const hx=sec("習慣","每天平均"), wk=el("div","rp-wk"), m2=Math.max(d.wdAvg,d.weAvg,1);
+    [["平日",d.wdAvg,""],["週末",d.weAvg,"we"]].forEach(([l,v,cl])=>{ const tr=el("div","tr"), f=el("i",cl); f.style.width=(v/m2*100)+"%"; tr.append(f); wk.append(el("span","",l),tr,el("b","",fmt(v))); });
+    hx.append(wk);
+    if(d.habits.length){ const hb=el("div","rp-hb"); d.habits.forEach(x=>{ const sp=el("span"); sp.append(catIcon("exp",x.cat),x.note+" ×"+x.count+"・",el("b","",fmt(x.amt))); hb.append(sp); }); hx.append(hb); }
+  }
+  if(d.top.length){ const tx=sec("最大筆",""); d.top.forEach(i=>{ const r=el("div","rp-li"); r.append(el("small","",mdShort(i.date)),el("span","",i.note||i.cat),el("b","",fmt(i.amount))); tx.append(r); }); }
+  return c;
+}
+function keepCards(b,list){
+  (list||[]).forEach(k=>{
+    if(k&&k.t==="rep"){ const ph=el("div"); b.cards.append(ph); monthData(k.y,k.m).then(d=>{ ph.replaceWith(reportCard(d)); chatScroll(true); }).catch(()=>ph.remove()); }
+    else if(k&&k.t==="chart"){ const c=chartCard(k); if(c) b.cards.append(c); }
+  });
+}
 // a small, safe markdown subset: paragraphs, bullets, **bold**
 function mdNode(text){
   const f=document.createDocumentFragment(); let ul=null;
   const inline=(p,s)=>{ s.split(/(\*\*[^*]+\*\*)/).forEach(x=>{ if(/^\*\*[^*]+\*\*$/.test(x)) p.append(el("b","",x.slice(2,-2))); else if(x) p.append(x.replace(/^#+\s*/,"")); }); return p; };
-  String(text||"").split("\n").forEach(line=>{
-    const t=line.trim(); if(!t){ ul=null; return; }
+  untag(text).split("\n").forEach(line=>{
+    let t=line.trim(); if(!t){ ul=null; return; }
+    if(/^```/.test(t)||/^\|?[\s:|-]+\|[\s:|-]*$/.test(t)) return;
+    if(/^\|.*\|$/.test(t)) t=t.slice(1,-1).split("|").map(x=>x.trim()).filter(Boolean).join("・");
     const m=t.match(/^(?:[-•*]|\d+[.)])\s+(.*)$/);
     if(m){ if(!ul){ ul=el("ul"); f.append(ul); } ul.append(inline(el("li"),m[1])); return; }
     ul=null; f.append(inline(el("p"),t));
@@ -3958,7 +4153,7 @@ function chatBubble(){
   for(let i=0;i<3;i++){ const x=el("i"); x.style.setProperty("--d",i); dots.append(x); }
   txt.append(dots); m.append(cards,txt); $("#cList").append(m); chatScroll();
   let last="";
-  return { el:m, cards,
+  return { el:m, cards, keep:[],
     set(t){ t=t||""; if(t===last) return; last=t; txt.replaceChildren(mdNode(t)); if(CH.busy&&!t) txt.append(dots); chatScroll(true); },
     end(){ if(!last) txt.replaceChildren(); },
     err(msg){ txt.replaceChildren(el("p","c-err",msg)); } };
@@ -3990,14 +4185,31 @@ function chatTools(bub){
           if(L.length>lim) out.truncated=true; }
         return out;
       } },
+    { name:"month_report",
+      description:"畫出某個月的月報卡，並回傳卡片上的數字讓你解讀：支出、收入、結餘、和上月比較、日均、預算進度、月底預估、各分類和上月與分類預算、平日和週末每天平均、常買的東西、最大三筆。寫月報或問某個月花得怎樣時一定要先用。",
+      inputSchema:{type:"object",properties:{year:{type:"integer"},month:{type:"integer",description:"1 到 12"}},required:["year","month"]},
+      async execute(q){
+        const y=Math.round(+q.year||S.y), m=Math.round(+q.month||S.m);
+        if(y<2000||y>2100||m<1||m>12) throw new Error("年月不正確");
+        const d=await monthData(y,m); bub.cards.append(reportCard(d)); bub.keep.push({t:"rep",y,m}); chatScroll(true);
+        const r=x=>Math.round(x);
+        return { month:y+"-"+p2(m), card_shows:"卡片已經畫出下面全部的數字和圖，文字不要再列一次，只寫原因和建議",
+          days_elapsed:d.days, days_in_month:d.dim, is_current_month:d.isCur, count:d.count,
+          exp:d.exp, inc:d.inc, net:d.inc-d.exp, prev_month:{month:d.py+"-"+p2(d.pm),exp:d.pexp,same_period_exp:d.psame}, change_vs_same_period_pct:d.psame?r((d.exp-d.psame)/d.psame*100):null,
+          daily_avg_excl_recurring:r(d.rate), prev_daily_avg_excl_recurring:r(d.prate), budget:d.budget||null, budget_used_pct:d.budget?r(d.exp/d.budget*100):null, month_elapsed_pct:r(d.days/d.dim*100),
+          projected_month_end:d.isCur?d.proj:null, recurring_exp:d.fixed, recurring_still_to_come:d.pending,
+          by_cat:d.cats.slice(0,12).map(x=>({cat:x.cat,amount:x.amt,prev_same_period:x.same,prev_whole_month:x.prev,budget:x.budget||null})),
+          weekday_daily_avg:r(d.wdAvg), weekend_daily_avg:r(d.weAvg),
+          frequent:d.habits.map(x=>({note:x.note,cat:x.cat,count:x.count,total:x.amt})),
+          biggest:d.top.map(i=>({date:i.date,note:i.note||"",cat:i.cat,amount:i.amount})) };
+      } },
     { name:"show_chart",
       description:"在回答裡畫一張圖。kind：bar 長條（比較）、line 折線（趨勢）、donut 圓環（占比）。labels 和 values 一一對應，最多 31 個。",
       inputSchema:{type:"object",properties:{title:{type:"string"},kind:{type:"string",enum:["bar","line","donut"]},labels:{type:"array",items:{type:"string"}},values:{type:"array",items:{type:"number"}}},required:["kind","labels","values"]},
       execute(q){
-        const labels=(Array.isArray(q.labels)?q.labels:[]).slice(0,31).map(String), values=(Array.isArray(q.values)?q.values:[]).slice(0,labels.length).map(v=>+v||0);
-        if(!values.length) throw new Error("labels 和 values 不能是空的");
-        const c=el("div","c-card c-chart"); if(q.title) c.append(el("h5","",String(q.title).slice(0,40)));
-        c.insertAdjacentHTML("beforeend",chartSVG(["bar","line","donut"].includes(q.kind)?q.kind:"bar",labels,values)); bub.cards.append(c); chatScroll(true);
+        const c=chartCard(q); if(!c) throw new Error("labels 和 values 不能是空的");
+        bub.cards.append(c); chatScroll(true);
+        bub.keep.push({t:"chart",title:q.title?String(q.title).slice(0,60):"",kind:q.kind,labels:(q.labels||[]).slice(0,31).map(String),values:(q.values||[]).slice(0,31).map(v=>+v||0)});
         return "圖已顯示";
       } },
     { name:"propose_entries",
@@ -4067,7 +4279,7 @@ function chatDraw(){
     const sg=el("div","c-sug"); CH_SUG.forEach(s=>{ const b=el("button","",s); b.onclick=()=>chatSend(s); sg.append(b); });
     L.append(h,sg); return;
   }
-  CH.msgs.forEach(m=>{ if(m.role==="user") chatUser(m.content); else { const b=chatBubble(); b.set(m.content); b.end(); } });
+  CH.msgs.forEach(m=>{ if(m.role==="user") chatUser(m.content); else { const b=chatBubble(); keepCards(b,m.cards); b.set(m.content); b.end(); } });
 }
 function chatSync(){
   const busy=CH.busy, t=$("#cIn"), s=$("#cSend");
@@ -4092,7 +4304,8 @@ async function chatSend(text,img){
   try{
     const r=await AI.s(input,opts); const out=(r&&r.text||"").trim();
     bub.set(out); bub.end();
-    CH.msgs.push({role:"assistant",content:out||(bub.cards.childElementCount?"（已列在卡片上）":"好的。")});
+    const msg={role:"assistant",content:out||(bub.cards.childElementCount?"（已列在卡片上）":"好的。")}; if(bub.keep.length) msg.cards=bub.keep;
+    CH.msgs.push(msg);
   }catch(e){
     const c=e&&e.code;
     bub.err(c==="cancelled"?"已停止":c==="rate_limited"?"請求太多，請稍後再試":c==="offline"?"沒有網路":c==="bad_key"?"API 金鑰無效，請到「設定 › AI」檢查":c==="not_granted"?"AI 還沒設定好":"AI 暫時無法回應"+(c?"（"+c+"）":""));
@@ -4128,7 +4341,7 @@ document.addEventListener("keydown",e=>{ if(e.key==="Escape"&&!$("#chat").hidden
 function syncAIEntry(){ const on=!!AI.s; $("#aiBtn").hidden=!on; $("#aiReport").hidden=!on||!S.items.length; $("#aiRec").hidden=!on; }
 
 /* ---------- boot ---------- */
-const APP_VER="1.12.0";
+const APP_VER="1.13.0";
 $("#appVer").textContent="日日帳 v"+APP_VER;
 { const box=$("#accPick"), cur=document.documentElement.dataset.accent||"";
   ACCENTS.forEach(([a,n,c,c2])=>{ const b=el("button"); b.dataset.a=a; b.setAttribute("aria-pressed",a===cur); b.style.setProperty("--c",c); b.style.setProperty("--c2",c2); b.append(el("i"),el("span","",n));
