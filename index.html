@@ -437,7 +437,19 @@ html[data-v="set"] .hero{display:none}
 .rk-bar{height:6px;border-radius:9px;background:var(--soft);margin-top:6px;overflow:hidden}
 .rk-bar i{display:block;height:100%;border-radius:9px;background:var(--c);width:0;transition:width .9s var(--ease)}
 .bars{width:100%;height:auto;display:block}
-.bars rect.b{transform-box:fill-box;transform-origin:bottom;animation:grow .7s var(--ease) both;animation-delay:calc(var(--i) * 14ms)}
+.bars rect.b{transform-box:fill-box;transform-origin:bottom;animation:grow .7s var(--ease) both;animation-delay:calc(var(--i) * 14ms);transition:opacity .15s}
+.bw{position:relative;touch-action:pan-y;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;cursor:crosshair}
+.bw .bln{position:absolute;left:0;top:0;width:1.5px;margin-left:-.75px;border-radius:1px;background:var(--ink);opacity:0;pointer-events:none;transition:opacity .15s}
+.bw .btp{position:absolute;left:0;top:0;padding:3px 9px;border-radius:9px;background:var(--ink);color:var(--surface);font:600 12.5px/1.45 var(--f-num);white-space:nowrap;pointer-events:none;opacity:0;transition:opacity .15s;box-shadow:0 4px 12px -4px rgba(0,0,0,.3)}
+.bw.on .bln{opacity:.5}.bw.on .btp{opacity:1}
+.bw.on .bars rect.b{opacity:.28}.bw.on .bars rect.b.on{opacity:1}
+.rd{min-width:0;text-align:right;line-height:1.25}
+.rd small{display:block;font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rd b{display:block;font-family:var(--f-num);font-size:17px;font-weight:600}
+.rd.idle small{font-size:12.5px}
+.ptabs{touch-action:pan-y;-webkit-user-select:none;user-select:none}
+.ptabs.drag .pl{transition:scale .25s var(--spring);scale:1.05 1.08}
+.ptabs.drag button{transition:color .15s}
 @keyframes grow{from{transform:scaleY(0)}to{transform:none}}
 .kpis{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
 .kpi{background:var(--surface);border-radius:18px;padding:14px 12px;box-shadow:var(--shadow);min-width:0;display:grid;gap:6px}
@@ -1251,7 +1263,7 @@ button.p-row{width:100%;text-align:left}
       <div id="insights"></div>
       <div class="ptabs" id="stTabs" role="tablist" aria-label="統計"><span class="pl" aria-hidden="true"></span><button role="tab" data-p="cat" aria-selected="true">分類</button><button role="tab" data-p="day" aria-selected="false">每日</button><button role="tab" data-p="kpi" aria-selected="false">概況</button><button role="tab" data-p="acct" aria-selected="false">付款</button></div>
       <div class="spn" data-p="cat" role="tabpanel"><div class="spn-h"><b>分類排行</b><span class="seg" id="statSeg"><button data-t="exp" aria-pressed="true">支出</button><button data-t="inc" aria-pressed="false">收入</button></span></div><div class="card" id="donutCard"></div></div>
-      <div class="spn" data-p="day" role="tabpanel" hidden><div class="spn-h"><b>每日支出</b></div><div class="card" id="barsCard"></div></div>
+      <div class="spn" data-p="day" role="tabpanel" hidden><div class="spn-h"><b>每日支出</b><div class="rd" id="barsRd" aria-live="polite"></div></div><div class="card" id="barsCard"></div></div>
       <div class="spn" data-p="kpi" role="tabpanel" hidden><div class="spn-h"><b>本月概況</b></div><div class="kpis" id="kpis"></div></div>
       <div class="spn" data-p="acct" role="tabpanel" hidden><div class="spn-h"><b>支付方式</b></div><div class="card" id="acctCard"></div></div>
     </main>
@@ -2000,6 +2012,7 @@ function renderStats(){
   const exps=S.items.filter(i=>i.type!=="inc");
   exps.forEach(i=>{ const d=+i.date.slice(8,10); if(d>=1&&d<=daysIn) per[d-1]+=i.amount; });
   const max=Math.max(0,...per), bc=$("#barsCard");
+  bc._sc=null; barsIdle();
   if(!max){ bc.replaceChildren(emptyArt("還沒有支出")); }
   else{
     const W=340,H2=160,pl=32,pb=22,pt=10,cw=(W-pl-4)/daysIn;
@@ -2008,9 +2021,11 @@ function renderStats(){
     let s='<svg class="bars" viewBox="0 0 '+W+' '+H2+'" role="img" aria-label="每日支出">';
     [0,.5,1].forEach(f=>{ const yy=y(nice*f), v=nice*f; s+='<line x1="'+pl+'" x2="'+(W-2)+'" y1="'+yy+'" y2="'+yy+'" stroke="var(--line)" stroke-dasharray="'+(f?"3 4":"0")+'"/><text x="'+(pl-6)+'" y="'+(yy+4)+'" text-anchor="end" font-size="10" fill="var(--muted)" font-family="Outfit,sans-serif">'+(v>=1000?(v/1000)+"k":v)+'</text>'; });
     per.forEach((v,i)=>{ const x=pl+i*cw+cw*.18, w=cw*.64, yy=y(v);
-      if(v) s+='<rect class="b" style="--i:'+i+'" x="'+x+'" y="'+yy+'" width="'+w+'" height="'+(H2-pb-yy)+'" rx="'+Math.min(3,w/2)+'" fill="'+(i+1===td?"var(--gold)":"var(--accent)")+'"><title>'+(i+1)+'日 NT$'+fmt(v)+'</title></rect>';
+      if(v) s+='<rect class="b" data-d="'+(i+1)+'" style="--i:'+i+'" x="'+x+'" y="'+yy+'" width="'+w+'" height="'+(H2-pb-yy)+'" rx="'+Math.min(3,w/2)+'" fill="'+(i+1===td?"var(--gold)":"var(--accent)")+'"><title>'+(i+1)+'日 NT$'+fmt(v)+'</title></rect>';
       if(i===0||(i+1)%5===0) s+='<text x="'+(x+w/2)+'" y="'+(H2-6)+'" text-anchor="middle" font-size="10" fill="var(--muted)" font-family="Outfit,sans-serif">'+(i+1)+'</text>'; });
-    bc.innerHTML=s+'</svg>';
+    bc.innerHTML='<div class="bw">'+s+'</svg><i class="bln"></i><span class="btp"></span></div>';
+    const byDay={}; exps.forEach(i=>{ (byDay[+i.date.slice(8,10)]=byDay[+i.date.slice(8,10)]||[]).push(i); });
+    bc._sc={per,byDay,W,H2,pl,pb,cw,y,daysIn,ym:[S.y,S.m],last:td>0?td:daysIn};
   }
   const tExp=exps.reduce((s,i)=>s+i.amount,0), days=isCurMonth()?now.getDate():daysIn;
   const big=exps.reduce((m,i)=>!m||i.amount>m.amount?i:m,null);
@@ -4341,7 +4356,7 @@ document.addEventListener("keydown",e=>{ if(e.key==="Escape"&&!$("#chat").hidden
 function syncAIEntry(){ const on=!!AI.s; $("#aiBtn").hidden=!on; $("#aiReport").hidden=!on||!S.items.length; $("#aiRec").hidden=!on; }
 
 /* ---------- boot ---------- */
-const APP_VER="1.13.0";
+const APP_VER="1.14.0";
 $("#appVer").textContent="日日帳 v"+APP_VER;
 { const box=$("#accPick"), cur=document.documentElement.dataset.accent||"";
   ACCENTS.forEach(([a,n,c,c2])=>{ const b=el("button"); b.dataset.a=a; b.setAttribute("aria-pressed",a===cur); b.style.setProperty("--c",c); b.style.setProperty("--c2",c2); b.append(el("i"),el("span","",n));
@@ -4358,15 +4373,59 @@ document.querySelectorAll(".acd").forEach(sec=>{
     if(open) setTimeout(()=>{ const r=sec.getBoundingClientRect(), lim=innerHeight-110; if(r.bottom>lim) scrollBy({top:Math.min(r.bottom-lim,r.top-90),behavior:reduce?"auto":"smooth"}); },420);
   };
 });
+/* 每日支出：像股票 App 一樣，手指按住圖表左右移動就顯示那一天 */
+function barsIdle(){
+  const w=$("#barsCard .bw"); if(w){ w.classList.remove("on"); w.querySelectorAll("rect.b.on").forEach(b=>b.classList.remove("on")); }
+  const r=$("#barsRd"); r.className="rd idle"; r.replaceChildren(el("small","",matchMedia("(hover:hover)").matches?"移到圖表上看每一天":"按住圖表看每一天"));
+}
+{ const bc=$("#barsCard"); let st=null, last=-1, tm=0;
+  const show=x=>{
+    const d=bc._sc, w=bc.querySelector(".bw"), svg=w&&w.querySelector("svg"); if(!d||!svg) return;
+    const r=svg.getBoundingClientRect(), k=r.width/d.W, i=Math.max(0,Math.min(d.last-1,Math.floor(((x-r.left)/k-d.pl)/d.cw)));
+    clearTimeout(tm); if(i===last&&w.classList.contains("on")) return; last=i;
+    const v=d.per[i], cx=(d.pl+i*d.cw+d.cw/2)*k, ln=w.querySelector(".bln"), tp=w.querySelector(".btp");
+    w.classList.add("on"); svg.querySelectorAll("rect.b").forEach(b=>b.classList.toggle("on",+b.dataset.d===i+1));
+    ln.style.height=((d.H2-d.pb)*k)+"px"; ln.style.transform="translateX("+cx+"px)";
+    tp.textContent=v?fmt(v):"0"; const tw=tp.offsetWidth; tp.style.transform="translate("+Math.max(0,Math.min(r.width-tw,cx-tw/2))+"px,"+Math.max(-6,d.y(v)*k-30)+"px)";
+    const L=(d.byDay[i+1]||[]).slice().sort((a,b)=>b.amount-a.amount), wd=WEEK[new Date(d.ym[0],d.ym[1]-1,i+1).getDay()];
+    const rd=$("#barsRd"); rd.className="rd";
+    rd.replaceChildren(el("small","",d.ym[1]+"/"+(i+1)+"（"+wd+"）"+(L.length?"・"+(L[0].note||L[0].cat)+(L.length>1?" 等 "+L.length+" 筆":""):"・沒有支出")),el("b","","NT$"+fmt(v)));
+    try{ navigator.vibrate&&navigator.vibrate(3); }catch(_){}
+  };
+  const idle=()=>{ last=-1; barsIdle(); };
+  bc.addEventListener("pointerdown",e=>{ if(!e.target.closest(".bw")||e.button>0) return; st={id:e.pointerId,t:e.pointerType}; show(e.clientX); });
+  bc.addEventListener("pointermove",e=>{ if(st&&e.pointerId===st.id) show(e.clientX); else if(!st&&e.pointerType==="mouse"&&e.target.closest(".bw")) show(e.clientX); });
+  const up=e=>{ if(!st||e.pointerId!==st.id) return; const t=st.t; st=null;
+    if(e.type==="pointercancel") idle(); else if(t!=="mouse"){ clearTimeout(tm); tm=setTimeout(idle,1600); } };
+  bc.addEventListener("pointerup",up); bc.addEventListener("pointercancel",up);
+  bc.addEventListener("pointerleave",e=>{ if(e.pointerType==="mouse"&&!st) idle(); });
+}
 // stats tabs
 { const T=$("#stTabs"), bs=[...T.querySelectorAll("button")]; let cur=0;
   const pick=i=>{ if(i===cur) return; const d=i>cur?"from-r":"from-l"; cur=i; T.dataset.i=i;
     bs.forEach((b,j)=>b.setAttribute("aria-selected",j===i));
     document.querySelectorAll("#view-stats .spn").forEach(p=>{ const on=p.dataset.p===bs[i].dataset.p; p.hidden=!on; if(on){ p.className="spn"; void p.offsetWidth; p.className="spn "+d; } }); };
   bs.forEach((b,i)=>b.onclick=()=>pick(i));
+  // drag along the tabs like the bottom bar: the highlight follows the finger and the panel switches as it crosses each tab
+  { const pl=T.querySelector(".pl"); let st=null, eat=false;
+    T.addEventListener("pointerdown",e=>{ if(e.button>0) return; st={x:e.clientX,id:e.pointerId,drag:false}; });
+    T.addEventListener("pointermove",e=>{
+      if(!st||e.pointerId!==st.id) return;
+      if(!st.drag){ if(Math.abs(e.clientX-st.x)<6) return; st.drag=true; try{ T.setPointerCapture(e.pointerId); }catch(_){} T.classList.add("drag"); }
+      const r=T.getBoundingClientRect(), w=(r.width-8)/4, x=Math.max(0,Math.min(r.width-8-w,e.clientX-r.left-4-w/2));
+      pl.style.transition="scale .25s var(--spring)"; pl.style.transform="translateX("+x+"px)";
+      const i=Math.max(0,Math.min(3,Math.floor((e.clientX-r.left-4)/w)));
+      if(i!==cur){ pick(i); try{ navigator.vibrate&&navigator.vibrate(5); }catch(_){} }
+    });
+    const end=e=>{ if(!st||e.pointerId!==st.id) return; const s=st; st=null; if(!s.drag) return;
+      T.classList.remove("drag"); pl.style.transition=""; pl.style.transform="";
+      eat=true; setTimeout(()=>{ eat=false; },60); };
+    T.addEventListener("pointerup",end); T.addEventListener("pointercancel",end);
+    T.addEventListener("click",e=>{ if(eat){ e.stopPropagation(); e.preventDefault(); } },true);
+  }
   // swipe the panel sideways to change tabs
   let x0=null,y0=0;
-  $("#view-stats").addEventListener("touchstart",e=>{ const t=e.touches[0]; x0=e.target.closest(".spn")?t.clientX:null; y0=t.clientY; },{passive:true});
+  $("#view-stats").addEventListener("touchstart",e=>{ const t=e.touches[0]; x0=e.target.closest(".spn")&&!e.target.closest(".bw")?t.clientX:null; y0=t.clientY; },{passive:true});
   $("#view-stats").addEventListener("touchend",e=>{ if(x0==null) return; const t=e.changedTouches[0], dx=t.clientX-x0, dy=t.clientY-y0; x0=null;
     if(Math.abs(dx)>60&&Math.abs(dx)>Math.abs(dy)*1.6) pick(Math.max(0,Math.min(3,cur+(dx<0?1:-1)))); },{passive:true});
 }
