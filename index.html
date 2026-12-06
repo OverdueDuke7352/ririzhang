@@ -144,11 +144,13 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
 .top{position:sticky;top:env(safe-area-inset-top,0px);z-index:6;background:var(--bg);display:flex;align-items:center;justify-content:space-between;padding-block:14px 12px;gap:8px}
 .logo{display:flex;align-items:center;gap:10px;font-weight:900;font-size:20px;letter-spacing:.06em}
 .logo svg{width:34px;height:34px;flex:none}
+.logo-t{font-weight:inherit;white-space:nowrap}
+@media (max-width:400px){.top.ly .logo-t{display:none}}
 .month{display:flex;align-items:center;background:var(--surface);border-radius:999px;padding:3px;box-shadow:var(--shadow)}
 .month button{width:32px;height:32px;border-radius:50%;display:grid;place-items:center;color:var(--muted);transition:background .2s,color .2s,transform .2s var(--spring)}
 .month button:hover{background:var(--soft);color:var(--accent)}
 .month button:active{transform:scale(.85)}
-.mlabel{min-width:92px;text-align:center;font-weight:600;font-size:14px;overflow:hidden;height:22px;position:relative}
+.mlabel{min-width:64px;white-space:nowrap;padding-inline:4px;text-align:center;font-weight:600;font-size:14px;overflow:hidden;height:22px;position:relative}
 .mlabel span{display:block;animation:mIn .35s var(--ease)}
 @keyframes mIn{from{transform:translateY(var(--dy,100%));opacity:0}to{transform:none;opacity:1}}
 
@@ -445,7 +447,7 @@ html[data-v="set"] .hero{display:none}
 .amt .v.inc{color:var(--accent)}
 .amt .v.bump{animation:bump .22s var(--spring)}
 @keyframes bump{50%{transform:scale(1.08)}}
-.cats{display:grid;grid-template-columns:repeat(5,1fr);gap:10px 4px;margin:14px 0 12px;max-height:176px;overflow-y:auto;padding:4px 2px}
+.cats{display:grid;grid-template-columns:repeat(5,1fr);gap:10px 4px;margin:14px 0 12px;max-height:164px;overflow-y:auto;padding:4px 2px;--ft:0px;--fb:0px;-webkit-mask-image:linear-gradient(to bottom,transparent 0,#000 var(--ft),#000 calc(100% - var(--fb)),transparent 100%);mask-image:linear-gradient(to bottom,transparent 0,#000 var(--ft),#000 calc(100% - var(--fb)),transparent 100%)}
 .cat{display:grid;justify-items:center;gap:4px;font-size:12px;color:var(--muted);transition:color .2s}
 .cat .ic{transition:transform .3s var(--spring),box-shadow .2s;box-shadow:0 0 0 0 transparent}
 .cat[aria-pressed="true"]{color:var(--ink);font-weight:600}
@@ -1096,7 +1098,7 @@ button.p-row{width:100%;text-align:left}
   <header class="top">
     <div class="logo">
       <svg viewBox="0 0 34 34" aria-hidden="true"><defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="var(--hero3)"/><stop offset="1" stop-color="var(--hero1)"/></linearGradient></defs><rect width="34" height="34" rx="10" fill="url(#lg)"/><circle cx="17" cy="17" r="8.5" fill="var(--gold)"/><circle cx="17" cy="17" r="6" fill="none" stroke="#fff" stroke-opacity=".6" stroke-width="1.4"/><path d="M14.2 14.5 17 18l2.8-3.5M17 18v4M14.6 19.4h4.8" stroke="#fff" stroke-width="1.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
-      日日帳
+      <b class="logo-t">日日帳</b>
     </div>
     <div class="top-r">
     <button class="sbtn ai-btn" id="aiBtn" aria-label="AI 助理" hidden><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5l2 5.5 5.5 2-5.5 2-2 5.5-2-5.5-5.5-2 5.5-2Z"/></svg></button>
@@ -1455,8 +1457,18 @@ function normCats(c){
   ["exp","inc"].forEach(t=>{ c[t]=(c[t]||[]).map(x=>{ const d=DEFAULT_CATS[t].find(z=>z[0]===x[0]); return [x[0], x[1]!=null?x[1]:11, x[2]||(d?d[2]:"tag")]; }); });
   return c;
 }
+const PEND_CAT={};   // AI 新創、還沒存進設定的分類："type|名稱" -> 圖示
+const okNewCat=n=>typeof n==="string"&&(n=n.trim()).length>=1&&n.length<=6&&!/[\s"'<>{}\[\]\/\\|:;,，、。]/.test(n);
+function newCatColor(L){ const used=new Set(L.map(c=>c[1])); const ci=PALETTE.findIndex((_,i)=>!used.has(i)); return ci<0?L.length%PALETTE.length:ci; }
+function ensureCat(type,name,ic,quiet){
+  const L=S.settings.cats[type]||(S.settings.cats[type]=[]); name=String(name||"").trim();
+  if(!name||L.some(c=>c[0]===name)) return false;
+  L.push([name,newCatColor(L),PICK.includes(ic)?ic:"tag"]); delete PEND_CAT[type+"|"+name]; saveSettings(); if(!quiet) toast("新增分類「"+name+"」"); return true;
+}
+function ensurePend(type,name){ const k=type+"|"+name; if(PEND_CAT[k]!==undefined&&!(S.settings.cats[type]||[]).some(c=>c[0]===name)) ensureCat(type,name,PEND_CAT[k]); }
 function catOf(type,name){
   const c=(S.settings.cats[type]||[]).find(c=>c[0]===name) || DEFAULT_CATS[type].find(c=>c[0]===name);
+  if(!c&&PEND_CAT[type+"|"+name]!==undefined) return { color:PALETTE[newCatColor(S.settings.cats[type]||[])], icon:PEND_CAT[type+"|"+name]||"tag" };
   return { color:PALETTE[c?c[1]:11], icon:c?c[2]:"tag" };
 }
 const catIcon=(type,name)=>{ const c=catOf(type,name); return icon(c.icon,c.color); };
@@ -1636,7 +1648,7 @@ function snack(msg,undo){
 
 /* ---------- render ---------- */
 function render(){
-  const ml=$("#mlabel"); const lbl=S.y+" 年 "+S.m+" 月";
+  const ml=$("#mlabel"); const lbl=(S.y===now.getFullYear()?"":S.y+" 年 ")+S.m+" 月"; $(".top").classList.toggle("ly",S.y!==now.getFullYear());
   if(ml.dataset.v!==lbl){ ml.dataset.v=lbl; ml.style.setProperty("--dy", S.dir==="r"?"-100%":"100%"); ml.innerHTML=""; const s=document.createElement("span"); s.textContent=lbl; ml.append(s); }
   let exp=0,inc=0; S.items.forEach(i=>i.type==="inc"?inc+=i.amount:exp+=i.amount);
   countTo($("#hExp"),exp); countTo($("#hInc"),inc); countTo($("#hBal"),inc-exp,true);
@@ -1987,7 +1999,7 @@ function aiPrompt(extra){
     "支出分類："+names("exp")+"\n收入分類："+names("inc")+"\n"+
     "支付方式："+ACCTS.map(a=>a[0]).join("、")+"；沒提到就用「"+(lastAcct()||"現金")+"」。\n"+
     (()=>{ const t=activeTrip(); return t&&t.cur!=="TWD"?"使用者正在旅行（"+t.name+"），當地貨幣是"+CUR[t.cur][2]+"（"+t.cur+"），1 "+t.cur+" ≈ "+t.rate+" 新台幣。金額若是"+CUR[t.cur][2]+"、或沒標幣別但明顯是當地消費，另外給 fx（原幣金額數字），amount 用匯率換算成新台幣整數。\n":""; })()+
-    "規則：type 是 exp（支出）或 inc（收入）；amount 是新台幣正整數；cat 必須從對應清單挑，挑不到用「其他」；note 是 2 到 8 個字的繁體中文品名；date 是 YYYY-MM-DD，「昨天」「上週五」這類要換算，沒提到就是今天；acct 從支付方式挑。\n"+
+    "規則：type 是 exp（支出）或 inc（收入）；amount 是新台幣正整數；cat 優先從對應清單挑（大致符合就用現有的，例如飲料、早餐都算餐飲）；都不適合就新創一個 2 到 4 個字、通用的分類名稱（例如寵物、保險、訂閱），並加上 icon，從 "+PICK.join("、")+" 挑最像的；完全看不出是什麼才用「其他」；note 是 2 到 8 個字的繁體中文品名；date 是 YYYY-MM-DD，「昨天」「上週五」這類要換算，沒提到就是今天；acct 從支付方式挑。\n"+
     "只回 JSON 陣列，例如 [{\"type\":\"exp\",\"cat\":\"餐飲\",\"amount\":180,\"note\":\"牛肉麵\",\"acct\":\"信用卡\",\"date\":\""+todayStr()+"\"}]。看不出任何金額就回 []。\n\n"+extra;
 }
 function cleanAI(arr){
@@ -2005,7 +2017,7 @@ function cleanAI(arr){
     }
     let fx=null; if(fxA){ fx={c:at.cur,a:amount,r:at.rate}; amount=Math.round(amount*at.rate); }
     if(!amount||amount>99999999) return null;
-    const cat=names.includes(o.cat)?o.cat:(names.includes("其他")?"其他":names[0]);
+    const nc=typeof o.cat==="string"?o.cat.trim():"", cat=names.includes(nc)?nc:okNewCat(nc)&&nc!=="其他"&&names.length<40?(PEND_CAT[type+"|"+nc]=PICK.includes(o.icon)?o.icon:"tag",nc):(names.includes("其他")?"其他":names[0]);
     const acct=ACCTS.some(a=>a[0]===o.acct)?o.acct:(lastAcct()||"現金");
     const date=typeof o.date==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(o.date)&&!isNaN(new Date(o.date+"T00:00:00"))?o.date:todayStr();
     const r={type,cat,amount,acct,date,note:String(o.note||"").trim().slice(0,40)}; if(lines) r.lines=lines; if(fx) r.fx=fx; return r;
@@ -2790,8 +2802,10 @@ function drawCats(){
   const ab=$("#accts"); ab.replaceChildren();
   ACCTS.forEach(([a])=>{ const b=document.createElement("button"); b.textContent=a; b.setAttribute("aria-pressed",a===F.acct);
     b.onclick=()=>{ F.acct=a; ab.querySelectorAll("button").forEach(x=>x.setAttribute("aria-pressed",x===b)); }; ab.append(b); });
-  drawHead(false); drawAmount(false);
+  drawHead(false); drawAmount(false); catFade();
 }
+function catFade(){ const c=$("#cats"); c.style.setProperty("--ft",c.scrollTop>2?"22px":"0px"); c.style.setProperty("--fb",c.scrollTop+c.clientHeight<c.scrollHeight-2?"22px":"0px"); }
+$("#cats").addEventListener("scroll",catFade,{passive:true});
 function openSheet(item,pre,isDraft){
   const p=item?null:(pre||predict()), auto=!item&&!pre;
   F.editing=item||null; F.draft=isDraft?pre:null; F.armed=false;
@@ -2833,6 +2847,7 @@ function celebrate(){
 }
 function save(){
   const T=totalNT(), oweA=oweNT(), amount=T-oweA;
+  if(T>0||(F.lines||[]).length) ensurePend(F.type,F.cat);
   const wholeInst=F.inst&&F.inst.n>=2&&F.type!=="inc", liOK=F.type==="exp"&&!F.fx&&!wholeInst, oldL=F.editing?(F.editing.lines||[]):[];
   if(T<=0&&liOK&&(F.lines||[]).some(lineInst)){
     // every line went to installments: nothing is left for this entry itself
@@ -2902,13 +2917,18 @@ function catMemo(){ if(!CATAI.m){ try{ CATAI.m=JSON.parse(localStorage.getItem("
 function aiCat(type,note){
   note=(note||"").trim().slice(0,40); if(!AI.s||note.length<2) return Promise.resolve(null);
   const names=(S.settings.cats[type]||[]).map(c=>c[0]), key=type+"|"+note.toLowerCase(), m=catMemo();
-  if(m[key]) return Promise.resolve(m[key]!=="其他"&&names.includes(m[key])?m[key]:null);
+  // 現有的直接回；AI 新創、還沒存的先放 PEND_CAT，等真的存帳才加進設定
+  const take=(c,ic)=>{ c=typeof c==="string"?c.trim():""; if(!c||c==="其他") return null; if(names.includes(c)) return c;
+    if(!okNewCat(c)||names.length>=40) return null; PEND_CAT[type+"|"+c]=PICK.includes(ic)?ic:"tag"; return c; };
+  if(m[key]) return Promise.resolve(typeof m[key]==="string"?take(m[key]):take(m[key].c,m[key].i));
   if(CATAI.p[key]) return CATAI.p[key];
-  const q="幫一筆記帳"+(type==="inc"?"收入":"支出")+"選分類。\n分類只能從這些選一個："+names.join("、")+"\n備註：「"+note+"」\n只回分類名稱，不要加任何其他字。"+(names.includes("其他")?"看不出來就回「其他」。":"");
-  return CATAI.p[key]=AI.s(q,{modelTier:"quick"}).then(r=>{
-    const t=String(r&&r.text||"").replace(/[「」『』。.\s*]/g,""), c=names.find(n=>n===t)||names.find(n=>t.includes(n))||null;
-    if(c){ m[key]=c; const ks=Object.keys(m); if(ks.length>400) delete m[ks[0]]; try{ localStorage.setItem("ririzhang:catAI",JSON.stringify(m)); }catch(e){} }
-    return c&&c!=="其他"?c:null;
+  const q="幫一筆記帳"+(type==="inc"?"收入":"支出")+"選分類。\n現有分類："+names.join("、")+"\n備註：「"+note+"」\n"+
+    "現有分類大致符合就用現有的（例如飲料、早餐都算餐飲）。都不適合時，新創一個 2 到 4 個字、通用的分類名稱（例如寵物、保險、訂閱、美容），不要太細，之後同類的帳也能放進去。完全看不出是什麼才回「其他」。\n"+
+    "icon 從這些挑最像的："+PICK.join("、")+"\n只回 JSON，例如 {\"cat\":\"寵物\",\"icon\":\"paw\"}";
+  return CATAI.p[key]=AI.s.json(q,{modelTier:"quick"}).then(o=>{
+    if(!o||typeof o!=="object") return null;
+    const c=take(o.cat,o.icon); if(c||o.cat==="其他"){ m[key]=names.includes(c)||!c?(c||"其他"):{c,i:PEND_CAT[type+"|"+c]}; const ks=Object.keys(m); if(ks.length>400) delete m[ks[0]]; try{ localStorage.setItem("ririzhang:catAI",JSON.stringify(m)); }catch(e){} }
+    return c;
   }).catch(()=>null).finally(()=>{ delete CATAI.p[key]; });
 }
 function catFixLater(item){
@@ -2917,7 +2937,8 @@ function catFixLater(item){
     if(!c||c===orig) return;
     const doc=await Store.getDoc(keyOf(item.date)), cur=doc&&doc.items&&doc.items[item.id];
     if(!cur||cur.del||cur.cat!==orig||cur.note!==item.note) return;
-    await addItem(Object.assign({},cur,{cat:c})); render(); toast("已自動分類到「"+c+"」");
+    const made=PEND_CAT[item.type+"|"+c]!==undefined&&ensureCat(item.type,c,PEND_CAT[item.type+"|"+c],true);
+    await addItem(Object.assign({},cur,{cat:c})); render(); toast(made?"新增分類「"+c+"」並歸類":"已自動分類到「"+c+"」");
   }).catch(()=>{});
 }
 function autoCat(){
@@ -3385,6 +3406,7 @@ function budgetToast(cat,before,after){
   else if(before<B*.8&&after>=B*.8) setTimeout(()=>toast(cat+" 預算剩 NT$"+fmt(B-after)),650);
 }
 function commitDraft(p,ts){
+  ensurePend(p.type,p.cat);
   const trip=p.trip!=null?p.trip:tripFor(p.date);
   if(p.type==="exp"&&!p.fx&&(p.lines||[]).some(lineInst)){
     const r=syncLineInst(p.lines,{date:p.date,cat:p.cat,acct:p.acct,trip,note:p.note},null);
@@ -3889,8 +3911,8 @@ function chatTools(bub){
         return "圖已顯示";
       } },
     { name:"propose_entries",
-      description:"把要記的帳列成卡片，讓使用者確認後才存。",
-      inputSchema:{type:"object",properties:{entries:{type:"array",items:{type:"object",properties:{type:{type:"string",enum:["exp","inc"]},cat:{type:"string"},amount:{type:"number"},note:{type:"string"},acct:{type:"string"},date:{type:"string"}},required:["type","cat","amount"]}}},required:["entries"]},
+      description:"把要記的帳列成卡片，讓使用者確認後才存。cat 優先用現有分類；都不適合時可以新創一個 2 到 4 個字的通用分類，並給 icon，使用者確認存帳時會自動建立這個分類。",
+      inputSchema:{type:"object",properties:{entries:{type:"array",items:{type:"object",properties:{type:{type:"string",enum:["exp","inc"]},cat:{type:"string"},icon:{type:"string",enum:PICK},amount:{type:"number"},note:{type:"string"},acct:{type:"string"},date:{type:"string"}},required:["type","cat","amount"]}}},required:["entries"]},
       execute(q){
         const list=cleanAI(q.entries); if(!list.length) throw new Error("沒有有效的紀錄");
         const c=el("div","c-card"); c.append(el("h5","","要記下這 "+list.length+" 筆嗎？"));
@@ -4016,7 +4038,7 @@ document.addEventListener("keydown",e=>{ if(e.key==="Escape"&&!$("#chat").hidden
 function syncAIEntry(){ const on=!!AI.s; $("#aiBtn").hidden=!on; $("#aiReport").hidden=!on||!S.items.length; $("#aiRec").hidden=!on; }
 
 /* ---------- boot ---------- */
-const APP_VER="1.8.0";
+const APP_VER="1.9.0";
 $("#appVer").textContent="日日帳 v"+APP_VER;
 { const box=$("#accPick"), cur=document.documentElement.dataset.accent||"";
   ACCENTS.forEach(([a,n,c,c2])=>{ const b=el("button"); b.dataset.a=a; b.setAttribute("aria-pressed",a===cur); b.style.setProperty("--c",c); b.style.setProperty("--c2",c2); b.append(el("i"),el("span","",n));
