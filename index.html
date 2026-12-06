@@ -2732,7 +2732,7 @@ async function importFile(f){
       const keys=Object.keys(await Store.allMonths()).concat("owe");
       S.settings={budget:0,cats:JSON.parse(JSON.stringify(DEFAULT_CATS)),rec:[],since:null,cb:{},trips:[],inst:[]};
       await Store.saveSettings(S.settings);
-      CH.msgs=[]; try{ localStorage.removeItem("ririzhang:chat"); }catch(e){}
+      CH.msgs=[]; CATAI.m={}; try{ localStorage.removeItem("ririzhang:chat"); localStorage.removeItem("ririzhang:catAI"); }catch(e){}
       await Store.wipe(keys);
       recDone.clear(); AI.pending=[]; ZS.old=null; ZS.mode=false; ZS.open=false;
       try{ Object.keys(localStorage).filter(k=>k.startsWith("ririzhang:recap:")||k==="ririzhang:lastAcct").forEach(k=>localStorage.removeItem(k)); }catch(e){}
@@ -2798,7 +2798,7 @@ function openSheet(item,pre,isDraft){
   F.type=item?item.type:(p.type||"exp"); F.cat=item?item.cat:(p.cat||null);
   F.acct=item?(item.acct||"現金"):(p.acct||lastAcct()||"現金");
   F.expr=item?String(item.amount):(p.amount?String(p.amount):"");
-  F.pre=auto&&!!p.amount; F.autoNote=auto&&!!p.note; F.rep=!!(item&&item.rid); F.catLock=false; clearTimeout(F.catT);
+  F.pre=auto&&!!p.amount; F.autoNote=auto&&!!p.note; F.rep=!!(item&&item.rid); F.catLock=false; F.catBy=null; clearTimeout(F.catT); clearTimeout(CATAI.t); CATAI.tok++;
   $("#fDate").value=item?item.date:(p.date||(S.view==="cal"&&S.selDay?S.selDay:(isCurMonth()?todayStr():S.y+"-"+p2(S.m)+"-01")));
   $("#fNote").value=item?(item.note||""):(p.note||"");
   $("#fRep").setAttribute("aria-pressed",F.rep);
@@ -2874,7 +2874,9 @@ function save(){
     ruleChange=true;
   } else if(ed&&ed.rid){ rules=rules.filter(x=>x.id!==ed.rid); ruleChange=true; }
   if(ed&&(ed.id!==item.id||keyOf(ed.date)!==keyOf(date))) delItem(ed);
+  const fixCat=!ed&&!F.catLock&&F.catBy!=="ai"&&!F.rep&&AI.s&&item.note&&!noteCat(item.type,item.note);
   recDone.add(item.id); addItem(item);
+  if(fixCat) catFixLater(item);
   if(ruleChange){ S.settings.rec=rules; Store.saveSettings(S.settings).catch(()=>{}); }
   if(F.draft){ const k=AI.pending.indexOf(F.draft); if(k>=0) AI.pending.splice(k,1); renderAI(); }
   try{ localStorage.setItem("ririzhang:lastAcct",F.acct); }catch(e){}
@@ -2894,9 +2896,42 @@ function key(k){
 $("#pad").onclick=e=>{ const b=e.target.closest("button"); if(b) key(b.dataset.k||b.textContent.trim()); };
 $("#typeSeg").onclick=e=>{ const b=e.target.closest("button"); if(b&&b.dataset.t!==F.type){ dropSuggest(); F.type=b.dataset.t; F.cat=null; F.catLock=false; drawCats(); drawHead(true); autoCat(); if(F.xopen==="inst") F.xopen=null; drawInstBox(); drawX(); } };
 $("#fNote").addEventListener("input",()=>{ F.autoNote=false; clearTimeout(F.catT); F.catT=setTimeout(autoCat,260); });
+/* AI 補位：本機猜不到的備註才問 Claude，答案記在手機裡 */
+const CATAI={m:null,p:{},t:null,tok:0};
+function catMemo(){ if(!CATAI.m){ try{ CATAI.m=JSON.parse(localStorage.getItem("ririzhang:catAI")||"{}")||{}; }catch(e){ CATAI.m={}; } } return CATAI.m; }
+function aiCat(type,note){
+  note=(note||"").trim().slice(0,40); if(!AI.s||note.length<2) return Promise.resolve(null);
+  const names=(S.settings.cats[type]||[]).map(c=>c[0]), key=type+"|"+note.toLowerCase(), m=catMemo();
+  if(m[key]) return Promise.resolve(m[key]!=="其他"&&names.includes(m[key])?m[key]:null);
+  if(CATAI.p[key]) return CATAI.p[key];
+  const q="幫一筆記帳"+(type==="inc"?"收入":"支出")+"選分類。\n分類只能從這些選一個："+names.join("、")+"\n備註：「"+note+"」\n只回分類名稱，不要加任何其他字。"+(names.includes("其他")?"看不出來就回「其他」。":"");
+  return CATAI.p[key]=AI.s(q,{modelTier:"quick"}).then(r=>{
+    const t=String(r&&r.text||"").replace(/[「」『』。.\s*]/g,""), c=names.find(n=>n===t)||names.find(n=>t.includes(n))||null;
+    if(c){ m[key]=c; const ks=Object.keys(m); if(ks.length>400) delete m[ks[0]]; try{ localStorage.setItem("ririzhang:catAI",JSON.stringify(m)); }catch(e){} }
+    return c&&c!=="其他"?c:null;
+  }).catch(()=>null).finally(()=>{ delete CATAI.p[key]; });
+}
+function catFixLater(item){
+  const orig=item.cat;
+  aiCat(item.type,item.note).then(async c=>{
+    if(!c||c===orig) return;
+    const doc=await Store.getDoc(keyOf(item.date)), cur=doc&&doc.items&&doc.items[item.id];
+    if(!cur||cur.del||cur.cat!==orig||cur.note!==item.note) return;
+    await addItem(Object.assign({},cur,{cat:c})); render(); toast("已自動分類到「"+c+"」");
+  }).catch(()=>{});
+}
 function autoCat(){
   if(F.catLock) return;
-  const c=noteCat(F.type,$("#fNote").value); if(!c||c===F.cat) return;
+  const note=$("#fNote").value.trim(), c=noteCat(F.type,note), tok=++CATAI.tok; clearTimeout(CATAI.t);
+  if(!c){
+    if(AI.s&&!F.editing&&note.length>=2){ const type=F.type;
+      CATAI.t=setTimeout(()=>aiCat(type,note).then(x=>{ if(!x||tok!==CATAI.tok||F.catLock||F.type!==type||!$("#sheet").classList.contains("on")||$("#fNote").value.trim()!==note) return; F.catBy="ai"; pickCat(x); }),500); }
+    return;
+  }
+  F.catBy="note"; pickCat(c);
+}
+function pickCat(c){
+  if(c===F.cat) return;
   F.cat=c; let hit=null;
   $("#cats").querySelectorAll(".cat").forEach(b=>{ const on=b.lastChild.textContent===c; b.setAttribute("aria-pressed",on); b.classList.remove("auto"); if(on) hit=b; });
   if(!hit){ drawCats(); hit=[...$("#cats").querySelectorAll(".cat")].find(b=>b.lastChild.textContent===c); }
@@ -3981,7 +4016,7 @@ document.addEventListener("keydown",e=>{ if(e.key==="Escape"&&!$("#chat").hidden
 function syncAIEntry(){ const on=!!AI.s; $("#aiBtn").hidden=!on; $("#aiReport").hidden=!on||!S.items.length; $("#aiRec").hidden=!on; }
 
 /* ---------- boot ---------- */
-const APP_VER="1.7.0";
+const APP_VER="1.8.0";
 $("#appVer").textContent="日日帳 v"+APP_VER;
 { const box=$("#accPick"), cur=document.documentElement.dataset.accent||"";
   ACCENTS.forEach(([a,n,c,c2])=>{ const b=el("button"); b.dataset.a=a; b.setAttribute("aria-pressed",a===cur); b.style.setProperty("--c",c); b.style.setProperty("--c2",c2); b.append(el("i"),el("span","",n));
