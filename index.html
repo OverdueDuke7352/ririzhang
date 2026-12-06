@@ -1954,14 +1954,19 @@ $("#lMeta").onclick=()=>{ const p=LN.draft; closeLines(); if(p) setTimeout(()=>o
 
 /* ---------- voice ---------- */
 const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
-const VO={d:null,on:false,mode:"",final:"",part:"",rec:null,listening:false,closing:false,srBad:false,silT:0,maxT:0,talkT:0};
+const VO={d:null,on:false,mode:"",final:"",part:"",rec:null,listening:false,closing:false,srBad:false,silT:0,maxT:0,talkT:0,base:"",restarts:0};
 (async()=>{
   try{
     if(!(window.claude&&claude.use)) return;
     const d=await claude.use("dictation"); if(!d) return; VO.d=d;
     d.onPartial(({text})=>{ if(VO.on&&VO.mode==="d"&&!VO.closing){ VO.part=text||""; vDraw(true); } });
     d.onFinal(({text})=>{ if(VO.on&&VO.mode==="d"&&!VO.closing){ VO.final+=text||""; VO.part=""; vDraw(true); } });
-    d.onState(({state,reason})=>{ if(!VO.on||VO.mode!=="d") return; if(state==="listening") vListen(); else if(state==="idle"&&!VO.closing) vEnd(reason); });
+    d.onState(({state,reason})=>{ if(!VO.on||VO.mode!=="d") return; if(state==="listening") vListen();
+      else if(state==="idle"&&!VO.closing){
+        // the engine stops on a pause; keep listening until the user is done
+        if(VO.listening&&VO.restarts<20&&!["hidden","viewer_stopped","stopped","not_granted"].includes(reason)){ VO.restarts++; try{ Promise.resolve(d.start()).catch(()=>{ if(VO.on&&!VO.closing) vEnd(reason); }); return; }catch(e){} }
+        vEnd(reason);
+      } });
   }catch(e){}
 })();
 const vTxt=()=>VO.mode==="kb"?$("#vIn").value.trim():(VO.final+VO.part).trim();
@@ -1975,15 +1980,15 @@ function vDraw(talk){
 function vArm(){
   if(!VO.listening||VO.closing) return;
   clearTimeout(VO.silT);
-  VO.silT=setTimeout(()=>{ if(vTxt()) vDone(); else vNo(); },vTxt()?2200:9000);
+  VO.silT=setTimeout(()=>{ if(vTxt()) vDone(); else vNo(); },vTxt()?5000:12000);
 }
 function vListen(){
   if(VO.listening||!VO.on) return;
   VO.listening=true; $("#voice").classList.add("listen");
-  clearTimeout(VO.maxT); VO.maxT=setTimeout(()=>vDone(),45000); vArm();
+  clearTimeout(VO.maxT); VO.maxT=setTimeout(()=>vDone(),90000); vArm();
 }
 function vOpen(){
-  Object.assign(VO,{on:true,final:"",part:"",listening:false,closing:false,mode:""}); vClear();
+  Object.assign(VO,{on:true,final:"",part:"",listening:false,closing:false,mode:"",base:"",restarts:0}); vClear();
   if(AI.busy&&AI.ctl){ AI.stopQ=true; AI.ctl.abort(); }
   const v=$("#voice"); v.className="voice"; v.hidden=false; v.style.transform=""; v.style.opacity="";
   $("#vIn").hidden=true; $("#vIn").value=""; $("#vText").hidden=false; vDraw();
@@ -2020,17 +2025,25 @@ function startVoice(){
   }
   if(SR&&!VO.srBad){
     VO.mode="sr";
-    try{
-      const r=new SR(); VO.rec=r; r.lang="zh-TW"; r.interimResults=true; r.continuous=true; r.maxAlternatives=1;
-      r.onstart=vListen; r.onaudiostart=vListen;
-      r.onresult=e=>{ if(VO.closing) return; let f="",p=""; for(let i=0;i<e.results.length;i++){ const x=e.results[i]; if(x.isFinal) f+=x[0].transcript; else p+=x[0].transcript; } VO.final=f; VO.part=p; vDraw(true); };
-      r.onerror=e=>{ if(["not-allowed","service-not-allowed","audio-capture","language-not-supported"].includes(e.error)){ VO.srBad=true; VO.rec=null; vKb(); } };
-      r.onend=()=>{ VO.rec=null; if(VO.on&&VO.mode==="sr"&&!VO.closing) vEnd(); };
-      r.start();
-    }catch(e){ VO.srBad=true; VO.rec=null; vKb(); }
+    try{ srStart(); }catch(e){ VO.srBad=true; VO.rec=null; vKb(); }
     return;
   }
   vKb();
+}
+function srStart(){
+  const r=new SR(); VO.rec=r; r.lang="zh-TW"; r.interimResults=true; r.continuous=true; r.maxAlternatives=1;
+  VO.base=VO.final+VO.part; VO.final=VO.base; VO.part="";
+  r.onstart=vListen; r.onaudiostart=vListen;
+  r.onresult=e=>{ if(VO.closing||VO.rec!==r) return; let f="",p=""; for(let i=0;i<e.results.length;i++){ const x=e.results[i]; if(x.isFinal) f+=x[0].transcript; else p+=x[0].transcript; } VO.final=VO.base+f; VO.part=p; vDraw(true); };
+  r.onerror=e=>{ if(VO.rec!==r) return; if(["not-allowed","service-not-allowed","audio-capture","language-not-supported"].includes(e.error)){ VO.rec=null; if(VO.restarts){ if(VO.on&&!VO.closing) vEnd(); } else { VO.srBad=true; vKb(); } } };
+  r.onend=()=>{
+    if(VO.rec!==r) return; VO.rec=null;
+    if(!VO.on||VO.mode!=="sr"||VO.closing) return;
+    // iOS ends recognition after a short pause even with continuous=true; start again and keep the words so far
+    if(VO.listening&&VO.restarts<20){ VO.restarts++; try{ srStart(); return; }catch(e){} }
+    vEnd();
+  };
+  r.start();
 }
 function vFail(code){
   if(!VO.on||VO.mode!=="d") return;
@@ -3205,7 +3218,7 @@ async function siriRun(){
 }
 
 /* ---------- boot ---------- */
-const APP_VER="1.0.0";
+const APP_VER="1.0.1";
 $("#appVer").textContent="日日帳 v"+APP_VER;
 { let pv=null; try{ pv=localStorage.getItem("ririzhang:ver"); localStorage.setItem("ririzhang:ver",APP_VER); }catch(e){} if(pv&&pv!==APP_VER) setTimeout(()=>toast("已更新到 v"+APP_VER),900); }
 { const vm=document.querySelector('meta[name="viewport"]'); if(vm&&!/maximum-scale/.test(vm.content)) vm.content+=",maximum-scale=1"; }
