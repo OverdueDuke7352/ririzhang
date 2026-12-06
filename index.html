@@ -467,7 +467,7 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
 .fab{position:relative;-webkit-touch-callout:none;user-select:none;-webkit-user-select:none;touch-action:manipulation}
 .fab .chg{position:absolute;inset:-6px;width:calc(100% + 12px);height:calc(100% + 12px);pointer-events:none;overflow:visible}
 .fab .chg rect{fill:none;stroke:var(--gold);stroke-width:3;stroke-linecap:round;stroke-dasharray:100;stroke-dashoffset:100;opacity:0}
-.fab.charge .chg rect{opacity:1;stroke-dashoffset:0;transition:stroke-dashoffset .4s linear .08s,opacity .1s}
+.fab.charge .chg rect{opacity:1;stroke-dashoffset:0;transition:stroke-dashoffset .3s linear .05s,opacity .1s}
 .fab.charge{transform:scale(.94)}
 .fab .i-plus,.fab .i-mic{grid-area:1/1;transition:transform .35s var(--spring),opacity .2s}
 .fab .i-mic{opacity:0;transform:scale(.3) rotate(-60deg)}
@@ -515,6 +515,10 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
 .v-act button:active{transform:scale(.88)}
 .v-act .ok{width:70px;height:70px;background:#fff;color:var(--hero1)}
 .voice.think .v-act button{opacity:.4;pointer-events:none}
+.v-tip{display:none;font-size:14px;color:#ffffffb3;margin-bottom:-12px}
+.voice.hold .v-tip{display:block;animation:fadeUp .3s var(--ease) both}
+.voice.hold .v-act .ok{display:none}
+.voice.hold #vX.arm{background:var(--spend);transform:scale(1.18)}
 @media (prefers-reduced-motion:reduce){.v-orb,.v-act{animation:none}.v-wave i{animation:none}.voice .v-orb .rg{animation:none!important}}
 
 /* quick */
@@ -1149,6 +1153,7 @@ button.p-row{width:100%;text-align:left}
   <div class="v-wave" aria-hidden="true"><i style="--d:0;--k:.45"></i><i style="--d:1;--k:.75"></i><i style="--d:2;--k:1"></i><i style="--d:3;--k:.6"></i><i style="--d:4;--k:.9"></i><i style="--d:5;--k:.5"></i><i style="--d:6;--k:.7"></i></div>
   <div class="v-text" id="vText" aria-live="polite"></div>
   <input id="vIn" maxlength="200" enterkeyhint="send" autocomplete="off" aria-label="語音記帳" hidden>
+  <div class="v-tip" aria-hidden="true">放開送出 · 滑到 ✕ 取消</div>
   <div class="v-act"><button id="vX" aria-label="取消"><svg width="20" height="20" viewBox="0 0 20 20" fill="none"><path d="m5 5 10 10M15 5 5 15" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button><button class="ok" id="vOk" aria-label="完成"><svg width="28" height="28" viewBox="0 0 24 24" fill="none"><path d="M5 12.5l4.5 4.5L19 7.5" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>
 </div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
@@ -2052,7 +2057,7 @@ $("#lMeta").onclick=()=>{ const p=LN.draft; closeLines(); if(p) setTimeout(()=>o
 
 /* ---------- voice ---------- */
 const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
-const VO={d:null,on:false,mode:"",final:"",part:"",rec:null,listening:false,closing:false,srBad:false,silT:0,maxT:0,talkT:0,base:"",restarts:0};
+const VO={hold:false,d:null,on:false,mode:"",final:"",part:"",rec:null,listening:false,closing:false,srBad:false,silT:0,maxT:0,talkT:0,base:"",restarts:0};
 (async()=>{
   try{
     if(!(window.claude&&claude.use)) return;
@@ -2076,7 +2081,7 @@ function vDraw(talk){
   if(talk){ const v=$("#voice"); v.classList.add("talk"); clearTimeout(VO.talkT); VO.talkT=setTimeout(()=>v.classList.remove("talk"),450); vArm(); }
 }
 function vArm(){
-  if(!VO.listening||VO.closing) return;
+  if(!VO.listening||VO.closing||VO.hold) return;
   clearTimeout(VO.silT);
   VO.silT=setTimeout(()=>{ if(vTxt()) vDone(); else vNo(); },vTxt()?5000:12000);
 }
@@ -2101,6 +2106,7 @@ function vClose(){
 }
 function vKb(){
   if(!VO.on) return;
+  $("#voice").classList.remove("hold");
   VO.mode="kb"; VO.listening=false; vClear();
   const v=$("#voice"); v.classList.remove("listen","talk");
   $("#vText").hidden=true; const i=$("#vIn"); i.hidden=false; i.value=VO.final+VO.part; i.focus();
@@ -2675,17 +2681,31 @@ $("#delBtn").onclick=()=>{
   const finish=()=>{ if(ip) instDrop(ip); else { delItem(it); lp.forEach(instDrop); } render(); };
   if(row&&!reduce){ row.classList.add("out"); setTimeout(finish,320); } else finish();
 };
-{ const fab=$("#fab"); let t=0, lp=false, eat=false, sx=0, sy=0;
+{ const fab=$("#fab"), HOLD=350; let t=0, held=false, eat=false, sx=0, sy=0;
+  // tap = new entry; hold = talk while pressed, let go to send, let go over ✕ to cancel
   const reset=()=>{ clearTimeout(t); t=0; fab.classList.remove("charge"); if(!VO.on) fab.classList.remove("mic"); };
+  const overX=e=>{ const h=document.elementFromPoint(e.clientX,e.clientY); return !!(h&&h.closest("#vX")); };
+  const release=e=>{
+    if(!held) return false;
+    const cancel=!!(e&&e.type!=="pointercancel"&&overX(e));
+    held=false; VO.hold=false; eat=true; setTimeout(()=>{ eat=false; },500);
+    $("#voice").classList.remove("hold"); $("#vX").classList.remove("arm");
+    if(VO.on&&VO.mode!=="kb"){ if(cancel) vCancel(); else vDone(); }
+    return true;
+  };
   fab.addEventListener("pointerdown",e=>{
     if(e.button>0||VO.on) return;
-    lp=false; sx=e.clientX; sy=e.clientY; try{ fab.setPointerCapture(e.pointerId); }catch(_){}
+    held=false; sx=e.clientX; sy=e.clientY; try{ fab.setPointerCapture(e.pointerId); }catch(_){}
     fab.classList.add("charge");
-    t=setTimeout(()=>{ t=0; lp=true; fab.classList.remove("charge"); fab.classList.add("mic"); try{ navigator.vibrate&&navigator.vibrate(18); }catch(_){} },480);
+    t=setTimeout(()=>{ t=0; held=true; fab.classList.remove("charge"); try{ navigator.vibrate&&navigator.vibrate(18); }catch(_){}
+      VO.hold=true; startVoice(); if(VO.on&&VO.mode!=="kb") $("#voice").classList.add("hold"); },HOLD);
   });
-  fab.addEventListener("pointermove",e=>{ if(t&&Math.hypot(e.clientX-sx,e.clientY-sy)>14) reset(); });
-  fab.addEventListener("pointerup",()=>{ if(lp){ lp=false; eat=true; setTimeout(()=>{ eat=false; },500); startVoice(); } else reset(); });
-  fab.addEventListener("pointercancel",()=>{ lp=false; reset(); });
+  fab.addEventListener("pointermove",e=>{
+    if(t&&Math.hypot(e.clientX-sx,e.clientY-sy)>14) reset();
+    else if(held) $("#vX").classList.toggle("arm",overX(e));
+  });
+  fab.addEventListener("pointerup",e=>{ if(!release(e)) reset(); });
+  fab.addEventListener("pointercancel",e=>{ if(!release(e)) reset(); });
   fab.addEventListener("contextmenu",e=>e.preventDefault());
   fab.addEventListener("click",()=>{ if(eat){ eat=false; return; } reset(); openSheet(null); });
 }
@@ -3484,7 +3504,7 @@ async function siriRun(){
 }
 
 /* ---------- boot ---------- */
-const APP_VER="1.3.1";
+const APP_VER="1.4.0";
 $("#appVer").textContent="日日帳 v"+APP_VER;
 { let pv=null; try{ pv=localStorage.getItem("ririzhang:ver"); localStorage.setItem("ririzhang:ver",APP_VER); }catch(e){} if(pv&&pv!==APP_VER) setTimeout(()=>toast("已更新到 v"+APP_VER),900); }
 { const vm=document.querySelector('meta[name="viewport"]'); if(vm&&!/maximum-scale/.test(vm.content)) vm.content+=",maximum-scale=1"; }
@@ -3541,6 +3561,25 @@ siriRun(); addEventListener("hashchange",siriRun);
   pick(cur); bs.forEach(b=>b.onclick=()=>{ set("rzo:model",b.dataset.m); pick(b.dataset.m); });
 }
 try{ navigator.storage&&navigator.storage.persist&&navigator.storage.persist(); }catch(e){}
+// Ask for the microphone and speech recognition as soon as the app opens, so holding ＋ to talk never stops for a prompt.
+(()=>{
+  const md=navigator.mediaDevices, SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+  const mic=()=>{ if(md&&md.getUserMedia) md.getUserMedia({audio:true}).then(s=>s.getTracks().forEach(t=>t.stop())).catch(()=>{}); };
+  if(navigator.permissions&&navigator.permissions.query) navigator.permissions.query({name:"microphone"}).then(p=>{ if(p.state!=="granted") mic(); },mic); else mic();
+  let ok=false; try{ ok=localStorage.getItem("rzo:sr")==="1"; }catch(e){}
+  if(!SR||ok) return;
+  // iOS asks for speech recognition separately, the first time recognition starts: start it once on the first touch, then stop.
+  const warm=e=>{
+    if(e.target&&e.target.closest&&e.target.closest("#fab")) return;
+    removeEventListener("pointerdown",warm,true);
+    let r; try{ r=new SR(); r.lang="zh-TW"; }catch(_){ return; }
+    const stop=()=>{ try{ r.abort(); }catch(_){} };
+    r.onaudiostart=()=>{ try{ localStorage.setItem("rzo:sr","1"); }catch(_){} stop(); };
+    r.onerror=stop;
+    try{ r.start(); }catch(_){}
+  };
+  addEventListener("pointerdown",warm,true);
+})();
 if("serviceWorker" in navigator){
   // A new version takes over in the background; reload only while the app is hidden so nothing being typed is lost.
   const sw=navigator.serviceWorker, had=!!sw.controller; let want=false;
