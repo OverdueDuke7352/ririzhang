@@ -540,7 +540,7 @@ html[data-v="set"] .hero{display:none}
 .catSug button:active{transform:scale(.94)}
 .catSug .ic{width:30px;height:30px;border-radius:50%}
 .catSug .ic svg{width:17px;height:17px}
-.catSug button[aria-selected="true"]{background:color-mix(in srgb,var(--accent) 16%,var(--surface));color:var(--accent);font-weight:600}
+.catSug button[aria-selected="true"]{background:var(--ink);color:var(--surface);font-weight:500}
 .catSug mark{background:none;color:var(--accent);font-weight:700}
 .catSug .new{padding:0 14px;background:transparent;border:1.5px dashed color-mix(in srgb,var(--accent) 55%,transparent);color:var(--accent);font-weight:600}
 .catNone{margin:4px 2px;font-size:14px;color:var(--muted)}
@@ -738,7 +738,7 @@ html[data-v="set"] .hero{display:none}
 .v-act .ok{width:70px;height:70px;background:#fff;color:var(--hero1)}
 .voice.think .v-act button{opacity:.4;pointer-events:none}
 .v-tip{display:none;font-size:14px;color:#ffffffb3;margin-bottom:-12px}
-.voice.hold .v-tip{display:block;animation:fadeUp .3s var(--ease) both}
+
 .voice.hold .v-act .ok{display:none}
 .voice.hold #vX.arm{background:var(--spend);transform:scale(1.18)}
 @media (prefers-reduced-motion:reduce){.v-orb,.v-act{animation:none}.v-wave i{animation:none}.voice .v-orb .rg{animation:none!important}}
@@ -1117,6 +1117,13 @@ button.p-row{width:100%;text-align:left}
 .ins{display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:20px;background:var(--surface);box-shadow:var(--shadow);animation:fadeUp .45s var(--ease) both}
 .ins:nth-child(2){animation-delay:.07s}.ins:nth-child(3){animation-delay:.14s}
 .ins .ic{width:40px;height:40px;border-radius:12px;flex:none}
+.sgo{display:flex;gap:10px;margin-top:20px}
+.sgo:not(:has(.go:not([hidden]))){display:none}
+.sgo>#recapS{display:contents}
+.ins.go{flex:1;min-width:0;text-align:left;color:inherit;transition:transform .2s var(--spring)}
+.ins.go:active{transform:scale(.97)}
+.ins.go .chev{flex:none;color:var(--muted)}
+.ins.go .t b,.ins.go .t small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ins .t{flex:1;min-width:0}
 .ins .t b{display:block;font-size:15px}
 .ins .t b em{font-style:normal;font-family:var(--f-num)}
@@ -1235,7 +1242,7 @@ button.p-row{width:100%;text-align:left}
       <div id="oweCard"></div>
       <form class="magic" id="magic" hidden autocomplete="off">
         <svg class="spk" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M11 2.5l2.3 6.2 6.2 2.3-6.2 2.3L11 19.5l-2.3-6.2L2.5 11l6.2-2.3z"/><path fill="currentColor" d="M19 15l.9 2.6 2.6.9-2.6.9-.9 2.6-.9-2.6-2.6-.9 2.6-.9z"/></svg>
-        <input id="aiIn" maxlength="200" enterkeyhint="send" placeholder="午餐180 飲料55 刷卡" aria-label="一句話記帳">
+        <input id="aiIn" maxlength="200" enterkeyhint="send" placeholder="一句話記帳" aria-label="一句話記帳">
         <button type="button" class="mbtn" id="camBtn" aria-label="拍收據" hidden><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8.5h3l2-3h6l2 3h3V19H4Z"/><circle cx="12" cy="13.2" r="3.4"/></svg></button>
         <button type="button" class="mbtn" id="picBtn" aria-label="上傳照片" hidden><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="4.5" width="17" height="15" rx="3"/><circle cx="9" cy="9.8" r="1.6"/><path d="m4 17 4.6-4.4 3.4 3 3-2.6 5.5 4.6"/></svg></button>
         <button type="submit" class="mbtn go" id="aiGo" aria-label="送出" hidden></button>
@@ -1258,8 +1265,7 @@ button.p-row{width:100%;text-align:left}
       <div id="dayList"></div>
     </main>
     <main id="view-stats" class="stage" hidden>
-      <div id="recapS"></div>
-      <button class="ai-rep" id="aiReport" hidden><span class="c-orb sm"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5l2 5.5 5.5 2-5.5 2-2 5.5-2-5.5-5.5-2 5.5-2Z"/></svg></span><span class="t"><b>AI 月報</b><small>整理這個月的重點，給下個月的建議</small></span><svg class="chev" width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="m6 3 5 5-5 5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+      <div class="sgo"><div id="recapS"></div><button class="ins go" id="aiReport" hidden><span class="ic" style="--c:var(--accent)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5l2 5.5 5.5 2-5.5 2-2 5.5-2-5.5-5.5-2 5.5-2Z"/></svg></span><div class="t"><b>AI 月報</b><small id="aiRepM"></small></div><svg class="chev" width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="m6 3 5 5-5 5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>
       <div id="insights"></div>
       <div class="ptabs" id="stTabs" role="tablist" aria-label="統計"><span class="pl" aria-hidden="true"></span><button role="tab" data-p="cat" aria-selected="true">分類</button><button role="tab" data-p="day" aria-selected="false">每日</button><button role="tab" data-p="kpi" aria-selected="false">概況</button><button role="tab" data-p="acct" aria-selected="false">付款</button></div>
       <div class="spn" data-p="cat" role="tabpanel"><div class="spn-h"><b>分類排行</b><span class="seg" id="statSeg"><button data-t="exp" aria-pressed="true">支出</button><button data-t="inc" aria-pressed="false">收入</button></span></div><div class="card" id="donutCard"></div></div>
@@ -1273,7 +1279,7 @@ button.p-row{width:100%;text-align:left}
         <section class="acd" data-k="budget"><button class="acd-h" aria-expanded="false"><i data-ic="wallet" data-c="4"></i><b>每月預算</b><em id="sumBudget"></em><svg class="chev" width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="m6 3 5 5-5 5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button><div class="acd-b"><div class="acd-in"><div class="acd-p"><label class="lbl" for="budgetIn">NT$</label>
         <div class="row"><input id="budgetIn" class="input n" type="number" inputmode="numeric" min="0" step="100" placeholder="20000"><button class="btn" id="saveBudget">儲存</button></div></div></div></div></section>
         <section class="acd" data-k="cb"><button class="acd-h" aria-expanded="false"><i data-ic="chart" data-c="2"></i><b>分類預算</b><em id="sumCb"></em><svg class="chev" width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="m6 3 5 5-5 5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button><div class="acd-b"><div class="acd-in"><div class="acd-p"><div class="cb-card" id="cbCard"></div></div></div></div></section>
-        <section class="acd" data-k="rec" id="recWrap" hidden><button class="acd-h" aria-expanded="false"><i data-ic="repeat" data-c="6"></i><b>固定收支</b><em id="sumRec"></em><svg class="chev" width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="m6 3 5 5-5 5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button><div class="acd-b"><div class="acd-in"><div class="acd-p"><div id="recCard"></div><button class="btn wide ghost ai-find" id="aiRec" hidden><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5l2 5.5 5.5 2-5.5 2-2 5.5-2-5.5-5.5-2 5.5-2Z"/></svg>讓 AI 從帳裡找出固定收支</button></div></div></div></section>
+        <section class="acd" data-k="rec" id="recWrap" hidden><button class="acd-h" aria-expanded="false"><i data-ic="repeat" data-c="6"></i><b>固定收支</b><em id="sumRec"></em><svg class="chev" width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="m6 3 5 5-5 5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button><div class="acd-b"><div class="acd-in"><div class="acd-p"><div id="recCard"></div><button class="btn wide ghost ai-find" id="aiRec" hidden><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5l2 5.5 5.5 2-5.5 2-2 5.5-2-5.5-5.5-2 5.5-2Z"/></svg>AI 找固定收支</button></div></div></div></section>
         <section class="acd" data-k="cats"><button class="acd-h" aria-expanded="false"><i data-ic="tag" data-c="0"></i><b>分類</b><em id="sumCats"></em><svg class="chev" width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="m6 3 5 5-5 5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button><div class="acd-b"><div class="acd-in"><div class="acd-p"><div class="acd-seg"><span class="seg" id="catSeg"><button data-t="exp" aria-pressed="true">支出</button><button data-t="inc" aria-pressed="false">收入</button></span></div><div class="chips" id="chips" style="margin-top:0"></div>
         <div class="picker" id="picker"></div>
         <div class="row"><input id="newCat" class="input" maxlength="6" placeholder="分類名稱" aria-label="分類名稱"><button class="btn ghost" id="addCat">新增</button></div></div></div></div></section>
@@ -1318,7 +1324,7 @@ button.p-row{width:100%;text-align:left}
       <button class="fxb" id="fxB" hidden></button>
       <div class="sum"><div class="ex" id="expr"></div><span class="v" id="amtV">0</span></div>
     </div>
-    <div class="catEd" id="catEd" hidden><input id="catQ" class="input" maxlength="6" placeholder="搜尋分類，或輸入新的名稱" aria-label="分類" autocomplete="off" enterkeyhint="done"><div class="catSug" id="catSug" role="listbox" aria-label="分類建議"></div></div>
+    <div class="catEd" id="catEd" hidden><input id="catQ" class="input" maxlength="6" placeholder="分類" aria-label="分類" autocomplete="off" enterkeyhint="done"><div class="catSug" id="catSug" role="listbox" aria-label="分類建議"></div></div>
     <div class="chiprow" id="accts"></div>
     <div class="meta">
       <input id="fDate" class="input n" type="date" aria-label="日期">
@@ -1370,7 +1376,7 @@ button.p-row{width:100%;text-align:left}
   <div class="v-orb"><span class="rg"></span><span class="rg"></span><span class="rg"></span><div class="core"><svg width="46" height="46" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/></svg></div></div>
   <div class="v-wave" aria-hidden="true"><i style="--d:0;--k:.45"></i><i style="--d:1;--k:.75"></i><i style="--d:2;--k:1"></i><i style="--d:3;--k:.6"></i><i style="--d:4;--k:.9"></i><i style="--d:5;--k:.5"></i><i style="--d:6;--k:.7"></i></div>
   <div class="v-text" id="vText" aria-live="polite"></div>
-  <input id="vIn" maxlength="200" enterkeyhint="send" autocomplete="off" placeholder="例：午餐 180" aria-label="語音記帳" hidden>
+  <input id="vIn" maxlength="200" enterkeyhint="send" autocomplete="off" aria-label="語音記帳" hidden>
   <div class="v-tip" id="vTip" aria-live="polite">放開送出 · 滑到 ✕ 取消</div>
   <div class="v-act"><button id="vX" aria-label="取消"><svg width="20" height="20" viewBox="0 0 20 20" fill="none"><path d="m5 5 10 10M15 5 5 15" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button><button class="ok" id="vOk" aria-label="完成"><svg width="28" height="28" viewBox="0 0 24 24" fill="none"><path d="M5 12.5l4.5 4.5L19 7.5" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>
 </div>
@@ -1389,7 +1395,7 @@ button.p-row{width:100%;text-align:left}
     <button class="sbtn" id="cNew" aria-label="新對話"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h8M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></button></div>
   <div class="c-list" id="cList"></div>
   <div class="c-thumb" id="cThumb" hidden></div>
-  <div class="c-in"><button type="button" id="cPic" aria-label="附上照片" hidden><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="15" rx="3"/><circle cx="9" cy="10" r="1.8"/><path d="m20.5 16-5-5-8.5 8.5"/></svg></button><textarea id="cIn" rows="1" maxlength="500" placeholder="問問看，或說要記什麼" enterkeyhint="send" aria-label="訊息"></textarea><button type="button" id="cSend" aria-label="送出"></button><input type="file" id="cFile" accept="image/*" hidden></div>
+  <div class="c-in"><button type="button" id="cPic" aria-label="附上照片" hidden><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="15" rx="3"/><circle cx="9" cy="10" r="1.8"/><path d="m20.5 16-5-5-8.5 8.5"/></svg></button><textarea id="cIn" rows="1" maxlength="500" placeholder="訊息" enterkeyhint="send" aria-label="訊息"></textarea><button type="button" id="cSend" aria-label="送出"></button><input type="file" id="cFile" accept="image/*" hidden></div>
 </section>
 <script>
 (() => {
@@ -1887,9 +1893,9 @@ function dayGroups(items, container){
 const RB_ART='<svg class="cards" width="50" height="50" viewBox="0 0 50 50" aria-hidden="true"><rect x="6" y="12" width="22" height="30" rx="6" fill="rgba(255,255,255,.28)" transform="rotate(-12 17 27)"/><rect x="16" y="8" width="24" height="32" rx="6" fill="#fff"/><path d="M21 30l4.5-6 4 3 5-7.5" stroke="#6A47C2" stroke-width="2.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/><path class="sp" d="M42 3l1.6 3.8 3.8 1.6-3.8 1.6L42 13.8l-1.6-3.8-3.8-1.6 3.8-1.6z" fill="#F7C569"/></svg>';
 function recapBanner(y,m,items){
   const exps=items.filter(i=>i.type!=="inc"); if(!exps.length) return null;
-  const b=el("button","rb"); b.innerHTML=RB_ART;
-  const t=el("div","rt"); t.append(el("b","",m+" 月回顧"),el("small","n","NT$"+fmt(sum(exps))+" · "+items.length+" 筆"));
-  b.append(t); b.insertAdjacentHTML("beforeend",'<svg width="18" height="18" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="m6 3 5 5-5 5" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>');
+  const b=el("button","ins go");
+  const t=el("div","t"); t.append(el("b","","回顧"),el("small","",m+" 月 · "+items.length+" 筆"));
+  b.append(icon("chart",PALETTE[3]),t); b.insertAdjacentHTML("beforeend",'<svg class="chev" width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="m6 3 5 5-5 5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>');
   b.onclick=()=>openRecap(y,m); return b;
 }
 function seenRecap(k){ try{ return localStorage.getItem("ririzhang:recap:"+k)==="1"; }catch(e){ return !!seenRecap.mem[k]; } }
@@ -1976,7 +1982,7 @@ function renderStats(){
   const type=S.statType; setSeg($("#statSeg"),type);
   const RS=$("#recapS"), rsig=S.loaded?S.y+"-"+S.m+":"+S.items.length+":"+sum(S.items):"";
   if(RS.dataset.sig!==rsig){ RS.dataset.sig=rsig; RS.replaceChildren(); const b=S.loaded&&recapBanner(S.y,S.m,S.items); if(b) RS.append(b); }
-  renderInsights();
+  renderInsights(); $("#aiRepM").textContent=S.m+" 月";
   const items=S.items.filter(i=>i.type===type), total=items.reduce((s,i)=>s+i.amount,0);
   const by={}; items.forEach(i=>by[i.cat]=(by[i.cat]||0)+i.amount);
   const rows=Object.entries(by).sort((a,b)=>b[1]-a[1]);
@@ -2493,7 +2499,7 @@ function vNo(){
   const t=$("#vText"); $("#voice").classList.remove("listen","talk","think");
   if(VO.mode==="kb"){ const i=$("#vIn"); $("#vText").hidden=true; i.hidden=false; i.style.animation="shake .4s"; setTimeout(()=>{ i.style.animation=""; VO.closing=false; },420); return; }
   vDraw(); t.classList.add("no"); setTimeout(vClose,650);
-  if(VO.mode==="sr"||VO.mode==="d") toast(VO.aud?"沒聽到內容，按住久一點、說完再放開":"麥克風沒有啟動"+(VO.err?"（"+VO.err+"）":"")+"，可以再試一次",3600);
+  if(VO.mode==="sr"||VO.mode==="d") toast(VO.aud?"沒聽到內容":"麥克風沒有啟動"+(VO.err?"（"+VO.err+"）":"")+"，可以再試一次",3600);
 }
 function vCancel(){
   if(!VO.on) return;
@@ -3406,7 +3412,7 @@ function drawInst(b){
   const act=all.filter(p=>instDate(p.s,p.n).slice(0,7)>=ym), old=all.filter(p=>!act.includes(p)).reverse();
   const left=act.reduce((s,p)=>s+instState(p).left,0);
   b.append(heroBox(ART_CARD,"這個月要付",instDue(act,ym),[["下個月",fmt(instDue(act,ymAdd(ym,1)))],["還沒付",fmt(left)],["筆分期",String(act.length)]]));
-  if(!all.length){ b.append(el("div","i-empty","記帳時按「分期」，或在收據品項旁點卡片圖示，就會出現在這裡。")); return; }
+  if(!all.length){ b.append(el("div","i-empty","沒有分期")); return; }
   if(act.length){ b.append(el("div","p-sec","進行中")); const c=el("div","p-card i-sum"); act.forEach(p=>c.append(instRow(p,false))); b.append(c); }
   if(old.length){ b.append(el("div","p-sec","已付完")); const c=el("div","p-card i-sum"); old.forEach(p=>c.append(instRow(p,true))); b.append(c); }
 }
@@ -4290,7 +4296,7 @@ const CH_SUG=["這個月花最多在哪？","寫一份這個月的月報","幫�
 function chatDraw(){
   const L=$("#cList"); L.replaceChildren();
   if(!CH.msgs.length){
-    const h=el("div","c-hello"); const ic=el("span","c-orb"); ic.innerHTML=svgI("spark",26); h.append(ic,el("b","","想知道什麼都可以問"),el("small","","查帳、月報、找固定支出、訂預算，或直接說「午餐 120」記帳"));
+    const h=el("div","c-hello"); const ic=el("span","c-orb"); ic.innerHTML=svgI("spark",26); h.append(ic);
     const sg=el("div","c-sug"); CH_SUG.forEach(s=>{ const b=el("button","",s); b.onclick=()=>chatSend(s); sg.append(b); });
     L.append(h,sg); return;
   }
@@ -4356,7 +4362,7 @@ document.addEventListener("keydown",e=>{ if(e.key==="Escape"&&!$("#chat").hidden
 function syncAIEntry(){ const on=!!AI.s; $("#aiBtn").hidden=!on; $("#aiReport").hidden=!on||!S.items.length; $("#aiRec").hidden=!on; }
 
 /* ---------- boot ---------- */
-const APP_VER="1.14.0";
+const APP_VER="1.15.0";
 $("#appVer").textContent="日日帳 v"+APP_VER;
 { const box=$("#accPick"), cur=document.documentElement.dataset.accent||"";
   ACCENTS.forEach(([a,n,c,c2])=>{ const b=el("button"); b.dataset.a=a; b.setAttribute("aria-pressed",a===cur); b.style.setProperty("--c",c); b.style.setProperty("--c2",c2); b.append(el("i"),el("span","",n));
@@ -4376,7 +4382,7 @@ document.querySelectorAll(".acd").forEach(sec=>{
 /* 每日支出：像股票 App 一樣，手指按住圖表左右移動就顯示那一天 */
 function barsIdle(){
   const w=$("#barsCard .bw"); if(w){ w.classList.remove("on"); w.querySelectorAll("rect.b.on").forEach(b=>b.classList.remove("on")); }
-  const r=$("#barsRd"); r.className="rd idle"; r.replaceChildren(el("small","",matchMedia("(hover:hover)").matches?"移到圖表上看每一天":"按住圖表看每一天"));
+  const r=$("#barsRd"); r.className="rd idle"; r.replaceChildren();
 }
 { const bc=$("#barsCard"); let st=null, last=-1, tm=0;
   const show=x=>{
