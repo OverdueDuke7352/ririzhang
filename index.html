@@ -10,7 +10,7 @@
 <meta name="theme-color" content="#F1F4F1" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0C1210" media="(prefers-color-scheme: dark)">
 <style>:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}
-.ai-set .seg{display:grid;grid-template-columns:repeat(3,1fr);margin-top:12px;width:100%}.ai-set .seg::before{width:calc((100% - 6px) / 3)}.ai-set .seg[data-i="2"]::before{transform:translateX(200%)}.ai-set .seg button{padding:8px 0}</style>
+.ai-set .seg{display:grid;grid-template-columns:repeat(3,1fr);margin-top:12px;width:100%}.ai-set .seg::before{width:calc((100% - 6px) / 3)}.ai-set .seg[data-i="2"]::before{transform:translateX(200%)}.ai-set .seg button{padding:8px 0}.ai-set .ks{margin-top:10px;font-size:12px;color:var(--muted);min-height:16px}.ai-set .ks.ok{color:var(--accent)}.ai-set .ks.bad{color:var(--spend)}</style>
 <script>
 /* Offline build: stands in for claude.ai capabilities. Data stays in this browser; AI uses the user's own API key. */
 (()=>{
@@ -66,6 +66,13 @@
     const u=URL.createObjectURL(data), a=document.createElement("a"); a.href=u; a.download=filename; document.body.append(a); a.click(); a.remove();
     setTimeout(()=>URL.revokeObjectURL(u),30000);
   }};
+  // checks a key without spending tokens (listing models is free)
+  window.__rzoCheck=async key=>{
+    if(navigator.onLine===false) return "offline";
+    let A; try{ A=await sdk(); }catch(e){ return "offline"; }
+    try{ await new A({apiKey:key,dangerouslyAllowBrowser:true,maxRetries:0}).models.list({limit:1}); return "ok"; }
+    catch(e){ if(e instanceof A.AuthenticationError||e instanceof A.PermissionDeniedError) return "bad"; if(e instanceof A.APIConnectionError) return "offline"; return "unknown"; }
+  };
   window.claude={ use: async n=> n==="sample"?(get("rzo:key")?sample:null) : n==="downloads"?downloads : null };
 })();
 </script>
@@ -983,6 +990,7 @@ button.p-row{width:100%;text-align:left}
       <div class="h2">AI</div>
       <div class="card ai-set">
         <div class="row"><input id="keyIn" class="input" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="API 金鑰" aria-label="API 金鑰"><button class="btn" id="saveKey">儲存</button></div>
+        <div class="ks" id="keySt" aria-live="polite"></div>
         <div class="seg" id="modelSeg" role="group" aria-label="模型"><button data-m="claude-haiku-5-5">Haiku</button><button data-m="claude-sonnet-5-5">Sonnet</button><button data-m="claude-opus-5-5">Opus</button></div>
       </div>
       <div class="h2">資料</div>
@@ -3273,7 +3281,7 @@ async function siriRun(){
 }
 
 /* ---------- boot ---------- */
-const APP_VER="1.1.0";
+const APP_VER="1.1.1";
 $("#appVer").textContent="日日帳 v"+APP_VER;
 { let pv=null; try{ pv=localStorage.getItem("ririzhang:ver"); localStorage.setItem("ririzhang:ver",APP_VER); }catch(e){} if(pv&&pv!==APP_VER) setTimeout(()=>toast("已更新到 v"+APP_VER),900); }
 { const vm=document.querySelector('meta[name="viewport"]'); if(vm&&!/maximum-scale/.test(vm.content)) vm.content+=",maximum-scale=1"; }
@@ -3296,6 +3304,7 @@ Store.init().then(()=>{
   Store.watch("owe",doc=>{ OW.list=itemsOf(doc); if(S.view==="list") renderOweCard(); if(S.view==="set") renderTools(); redrawPanel(); });
 });
 initAI().finally(()=>{ AI.ready=true; });
+addEventListener("rz-ai-key",()=>{ if(!AI.s) initAI(); });
 siriRun(); addEventListener("hashchange",siriRun);
 })();
 </script>
@@ -3304,8 +3313,26 @@ siriRun(); addEventListener("hashchange",siriRun);
   const k=document.getElementById("keyIn"), seg=document.getElementById("modelSeg");
   const get=x=>{ try{ return localStorage.getItem(x)||""; }catch(e){ return ""; } };
   const set=(x,v)=>{ try{ v?localStorage.setItem(x,v):localStorage.removeItem(x); }catch(e){} };
-  k.value=get("rzo:key");
-  document.getElementById("saveKey").onclick=()=>{ set("rzo:key",k.value.trim()); location.reload(); };
+  const st=document.getElementById("keySt");
+  const show=(t,c)=>{ st.textContent=t; st.className="ks"+(c?" "+c:""); };
+  const tail=v=>"…"+v.slice(-4);
+  k.value=get("rzo:key"); if(k.value) show("已儲存 "+tail(k.value));
+  let seq=0, tmr=0;
+  async function commit(v){
+    const my=++seq; clearTimeout(tmr);
+    if(!v){ if(get("rzo:key")){ set("rzo:key",""); show("已移除金鑰"); setTimeout(()=>location.reload(),800); } return; }
+    if(v===get("rzo:key")&&st.classList.contains("ok")) return;
+    set("rzo:key",v); show("已儲存，檢查中…");
+    const r=await window.__rzoCheck(v); if(my!==seq) return;
+    if(r==="ok") show("已儲存 "+tail(v)+" · 可以使用","ok");
+    else if(r==="bad") show("金鑰無效，請重新複製貼上","bad");
+    else if(r==="offline") show("已儲存 "+tail(v)+" · 目前沒有網路，有網路時會自動使用");
+    else show("已儲存 "+tail(v));
+    if(r!=="bad") dispatchEvent(new Event("rz-ai-key"));
+  }
+  k.addEventListener("input",()=>{ const v=k.value.trim(); clearTimeout(tmr); if(v.length>=20) tmr=setTimeout(()=>commit(v),500); });
+  k.addEventListener("change",()=>{ const v=k.value.trim(); if(v.length>=20) commit(v); });
+  document.getElementById("saveKey").onclick=()=>{ k.blur(); commit(k.value.trim()); };
   const cur=get("rzo:model")||"claude-haiku-5-5";
   const bs=[...seg.querySelectorAll("button")], pick=m=>{ bs.forEach((x,i)=>{ x.setAttribute("aria-pressed",x.dataset.m===m); if(x.dataset.m===m) seg.dataset.i=i; }); };
   pick(cur); bs.forEach(b=>b.onclick=()=>{ set("rzo:model",b.dataset.m); pick(b.dataset.m); });

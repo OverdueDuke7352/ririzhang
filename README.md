@@ -4,7 +4,7 @@
 
 網址：<https://overdueduke7352.github.io/ririzhang/>
 
-目前版本：**v1.1.0**。各版本的更新內容在 [CHANGELOG.md](CHANGELOG.md)，App 的「設定」頁最下面也會顯示目前版本。
+目前版本：**v1.1.1**。各版本的更新內容在 [CHANGELOG.md](CHANGELOG.md)，App 的「設定」頁最下面也會顯示目前版本。
 
 ## 功能
 
@@ -28,7 +28,7 @@
 ## 設定 AI（拍收據、語音辨識）
 
 1. 到 [Claude Console](https://platform.claude.com/) 申請一把 API 金鑰。這把金鑰只給這個 App 用，並且在後台設好每月花費上限。
-2. 在 App 的「設定 → AI」貼上金鑰，按「儲存」。
+2. 在 App 的「設定 → AI」貼上金鑰，會自動儲存並檢查，看到「可以使用」就完成了。
 3. 可以選擇模型：Haiku 最便宜，Sonnet、Opus 比較準，但比較貴。
 
 金鑰只會存在你自己手機裡的這個 App，不會上傳到 GitHub。辨識時，照片從手機直接傳給 Anthropic，不會經過其他地方。
