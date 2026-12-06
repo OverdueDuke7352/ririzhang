@@ -2473,7 +2473,7 @@ function cnNum(s){
   }
   return tot+sec+(num&&follow>=100?num*follow/10:num);
 }
-const CAT_KW={exp:[["餐飲",/餐|飯|麵|吃|飲|咖啡|茶|便當|宵夜|早點|點心|麥當勞|肯德基|摩斯|小吃|火鍋|拉麵|壽司|燒肉|居酒屋|披薩|漢堡|鍋|粥|餅|豆漿|飯糰|甜點|蛋糕|麵包|奶茶|手搖|星巴克|路易莎|cama|uber ?eats|foodpanda|熊貓|外送|滷味|鹹酥雞|雞排|水果|牛排|早午|酒/i],["交通",/捷運|公車|計程車|小黃|高鐵|火車|台鐵|客運|加油|油錢|停車|uber|悠遊|ubike|youbike|機車|汽車|過路費|etc|機票|租車|gogoro/i],["日用",/全聯|超市|家樂福|好市多|costco|日用|衛生紙|洗衣|洗髮|沐浴|牙膏|牙刷|7-11|711|全家|萊爾富|超商|屈臣氏|康是美|寶雅|清潔|垃圾袋|電池/i],["娛樂",/電影|唱歌|遊戲|展覽|演唱會|ktv|netflix|spotify|disney|youtube|steam|switch|ps5|桌遊|門票|樂園|旅遊|旅行|住宿|飯店|民宿|健身/i],["購物",/衣|鞋|褲|裙|外套|帽|網購|包包|飾品|化妝|保養品|蝦皮|momo|pchome|淘寶|amazon|uniqlo|耳機|手機殼|3c|電腦/i],["居家",/房租|租金|水電|電費|水費|瓦斯|網路費|電話費|月租|管理費|家具|ikea|宜家|維修/i],["醫療",/看診|掛號|診所|藥|醫|牙醫|健保|維他命|口罩|復健/],["教育",/書|課|學費|補習|文具|筆記本|考試|報名|hahow|udemy/i],["社交",/禮物|紅包|請客|聚會|聚餐|婚禮|禮金|喜帖|生日|同學會/]],
+const CAT_KW={exp:[["餐飲",/餐|飯|麵|吃|飲|咖啡|茶|便當|宵夜|早點|點心|麥當勞|肯德基|摩斯|小吃|火鍋|拉麵|壽司|燒肉|居酒屋|披薩|漢堡|鍋|粥|餅|豆漿|飯糰|甜點|蛋糕|麵包|奶茶|手搖|星巴克|路易莎|cama|uber ?eats|foodpanda|熊貓|外送|滷味|鹹酥雞|雞排|水果|牛排|早午|酒/i],["交通",/捷運|公車|計程車|小黃|高鐵|火車|台鐵|客運|加油|油錢|停車|uber|悠遊|ubike|youbike|機車|汽車|過路費|etc|機票|租車|gogoro/i],["日用",/全聯|超市|家樂福|好市多|costco|日用|衛生紙|洗衣|洗髮|沐浴|牙膏|牙刷|7-11|711|全家|萊爾富|超商|屈臣氏|康是美|寶雅|清潔|垃圾袋|電池/i],["娛樂",/課金|儲值|手遊|抽卡|點數卡|月卡|電影|唱歌|遊戲|展覽|演唱會|ktv|netflix|spotify|disney|youtube|steam|switch|ps5|桌遊|門票|樂園|旅遊|旅行|住宿|飯店|民宿|健身/i],["購物",/衣|鞋|褲|裙|外套|帽|網購|包包|飾品|化妝|保養品|蝦皮|momo|pchome|淘寶|amazon|uniqlo|耳機|手機殼|3c|電腦/i],["居家",/房租|租金|水電|電費|水費|瓦斯|網路費|電話費|月租|管理費|家具|ikea|宜家|維修/i],["醫療",/看診|掛號|診所|藥|醫|牙醫|健保|維他命|口罩|復健/],["教育",/書|課|學費|補習|文具|筆記本|考試|報名|hahow|udemy/i],["社交",/禮物|紅包|請客|聚會|聚餐|婚禮|禮金|喜帖|生日|同學會/]],
   inc:[["薪水",/薪/],["獎金",/獎金|紅包|年終|分紅/],["投資",/股|利息|配息|基金|定存/],["兼職",/接案|兼職|外快|打工|稿費/]]};
 function noteCat(type,note){
   note=(note||"").trim(); if(!note) return null;
@@ -2963,7 +2963,8 @@ function save(){
     ruleChange=true;
   } else if(ed&&ed.rid){ rules=rules.filter(x=>x.id!==ed.rid); ruleChange=true; }
   if(ed&&(ed.id!==item.id||keyOf(ed.date)!==keyOf(date))) delItem(ed);
-  const fixCat=!ed&&!F.catLock&&F.catBy!=="ai"&&!F.rep&&AI.s&&item.note&&!noteCat(item.type,item.note);
+  const fixCat=!ed&&!F.catLock&&F.catBy!=="ai"&&F.catBy!=="sure"&&!F.rep&&AI.s&&item.note.length>=2&&!catSure(item.type,item.note);
+  if(F.catLock&&item.note) catLearn(item.type,item.note,item.cat);
   recDone.add(item.id); addItem(item);
   if(fixCat) catFixLater(item);
   if(ruleChange){ S.settings.rec=rules; Store.saveSettings(S.settings).catch(()=>{}); }
@@ -2994,7 +2995,7 @@ function aiCat(type,note){
   // 現有的直接回；AI 新創、還沒存的先放 PEND_CAT，等真的存帳才加進設定
   const take=(c,ic)=>{ c=typeof c==="string"?c.trim():""; if(!c||c==="其他") return null; if(names.includes(c)) return c;
     if(!okNewCat(c)||names.length>=40) return null; PEND_CAT[type+"|"+c]=PICK.includes(ic)?ic:"tag"; return c; };
-  if(m[key]) return Promise.resolve(typeof m[key]==="string"?take(m[key]):take(m[key].c,m[key].i));
+  if(m[key]) return Promise.resolve(m[key].u?m[key].c:typeof m[key]==="string"?take(m[key]):take(m[key].c,m[key].i));
   if(CATAI.p[key]) return CATAI.p[key];
   const q="幫一筆記帳"+(type==="inc"?"收入":"支出")+"選分類。\n現有分類："+names.join("、")+"\n備註：「"+note+"」\n"+
     "現有分類大致符合就用現有的（例如飲料、早餐都算餐飲）。都不適合時，新創一個 2 到 4 個字、通用的分類名稱（例如寵物、保險、訂閱、美容），不要太細，之後同類的帳也能放進去。完全看不出是什麼才回「其他」。\n"+
@@ -3004,6 +3005,22 @@ function aiCat(type,note){
     const c=take(o.cat,o.icon); if(c||o.cat==="其他"){ m[key]=names.includes(c)||!c?(c||"其他"):{c,i:PEND_CAT[type+"|"+c]}; const ks=Object.keys(m); if(ks.length>400) delete m[ks[0]]; try{ localStorage.setItem("ririzhang:catAI",JSON.stringify(m)); }catch(e){} }
     return c;
   }).catch(()=>null).finally(()=>{ delete CATAI.p[key]; });
+}
+// 已經確定的分類：備註就是分類名稱、使用者改過的、AI 判斷過的
+function catSure(type,note){
+  note=(note||"").trim(); if(!note) return null;
+  const names=(S.settings.cats[type]||[]).map(c=>c[0]); if(names.includes(note)) return note;
+  const v=catMemo()[type+"|"+note.toLowerCase()]; if(!v) return null;
+  if(v.u) return v.c;
+  const c=typeof v==="string"?v:v.c; if(!c||c==="其他") return null;
+  if(names.includes(c)) return c;
+  if(typeof v==="object"&&okNewCat(c)){ PEND_CAT[type+"|"+c]=PICK.includes(v.i)?v.i:"tag"; return c; }
+  return null;
+}
+function catLearn(type,note,cat){
+  note=(note||"").trim().slice(0,40); if(!note||!cat) return;
+  const m=catMemo(); m[type+"|"+note.toLowerCase()]={c:cat,u:1}; const ks=Object.keys(m); if(ks.length>400) delete m[ks[0]];
+  try{ localStorage.setItem("ririzhang:catAI",JSON.stringify(m)); }catch(e){}
 }
 function catFixLater(item){
   const orig=item.cat;
@@ -3017,15 +3034,15 @@ function catFixLater(item){
 }
 function autoCat(){
   if(F.catLock) return;
-  const note=$("#fNote").value.trim(), c=noteCat(F.type,note), tok=++CATAI.tok; clearTimeout(CATAI.t);
-  if(!c){
-    if(AI.s&&!F.editing&&note.length>=2){ const type=F.type;
-      catWait(true);
-      CATAI.t=setTimeout(()=>aiCat(type,note).then(x=>{ if(tok!==CATAI.tok) return; catWait(false); if(!x||F.catLock||F.type!==type||!$("#sheet").classList.contains("on")||$("#fNote").value.trim()!==note) return; F.catBy="ai"; pickCat(x); }),500); }
-    else catWait(false);
-    return;
-  }
-  catWait(false); F.catBy="note"; pickCat(c);
+  const note=$("#fNote").value.trim(), tok=++CATAI.tok; clearTimeout(CATAI.t);
+  const sure=catSure(F.type,note);
+  if(sure){ catWait(false); F.catBy="sure"; pickCat(sure); return; }
+  // 關鍵字只是先猜一個，有 AI 就一定再問 AI（例如「課金」不是上課）
+  const c=noteCat(F.type,note); if(c){ F.catBy="note"; pickCat(c); }
+  if(AI.s&&!F.editing&&note.length>=2){ const type=F.type;
+    catWait(true);
+    CATAI.t=setTimeout(()=>aiCat(type,note).then(x=>{ if(tok!==CATAI.tok) return; catWait(false); if(!x||F.catLock||F.type!==type||!$("#sheet").classList.contains("on")||$("#fNote").value.trim()!==note) return; F.catBy="ai"; pickCat(x); }),450); }
+  else catWait(false);
 }
 function pickCat(c){
   if(c===F.cat) return;
@@ -4111,7 +4128,7 @@ document.addEventListener("keydown",e=>{ if(e.key==="Escape"&&!$("#chat").hidden
 function syncAIEntry(){ const on=!!AI.s; $("#aiBtn").hidden=!on; $("#aiReport").hidden=!on||!S.items.length; $("#aiRec").hidden=!on; }
 
 /* ---------- boot ---------- */
-const APP_VER="1.11.1";
+const APP_VER="1.12.0";
 $("#appVer").textContent="日日帳 v"+APP_VER;
 { const box=$("#accPick"), cur=document.documentElement.dataset.accent||"";
   ACCENTS.forEach(([a,n,c,c2])=>{ const b=el("button"); b.dataset.a=a; b.setAttribute("aria-pressed",a===cur); b.style.setProperty("--c",c); b.style.setProperty("--c2",c2); b.append(el("i"),el("span","",n));
