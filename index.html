@@ -447,7 +447,27 @@ html[data-v="set"] .hero{display:none}
 .amt .v.inc{color:var(--accent)}
 .amt .v.bump{animation:bump .22s var(--spring)}
 @keyframes bump{50%{transform:scale(1.08)}}
-.cats{display:grid;grid-template-columns:repeat(5,1fr);gap:10px 4px;margin:14px 0 12px;max-height:164px;overflow-y:auto;padding:4px 2px;--ft:0px;--fb:0px;-webkit-mask-image:linear-gradient(to bottom,transparent 0,#000 var(--ft),#000 calc(100% - var(--fb)),transparent 100%);mask-image:linear-gradient(to bottom,transparent 0,#000 var(--ft),#000 calc(100% - var(--fb)),transparent 100%)}
+.ctag{display:flex;align-items:center;gap:12px;min-width:0;max-width:52%;text-align:left;margin:-6px;padding:6px 10px 6px 6px;border-radius:16px;transition:background .2s,transform .2s var(--spring)}
+.ctag:active{transform:scale(.96);background:color-mix(in srgb,var(--ink) 6%,transparent)}
+.ctag[aria-expanded="true"]{background:var(--surface);box-shadow:var(--shadow)}
+.ctag.auto .ic{animation:catAuto .7s var(--spring)}
+.nmw{display:block}
+.nmr{display:flex;align-items:center;gap:4px;min-width:0}
+.nmr .nm{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tchev{flex:none;color:var(--muted);transition:transform .3s var(--ease)}
+.ctag[aria-expanded="true"] .tchev{transform:rotate(180deg)}
+.amt .nm.wait{animation:catWait .9s ease-in-out infinite alternate}
+@keyframes catWait{to{opacity:.35}}
+.catEd{margin:12px 0 14px;animation:fadeUp .25s var(--ease) both}
+.catSug{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;max-height:136px;overflow-y:auto;padding:2px}
+.catSug button{display:inline-flex;align-items:center;gap:7px;height:40px;padding:0 14px 0 5px;border-radius:999px;background:var(--soft);font-size:15px;font-weight:500;transition:background .2s,transform .2s var(--spring)}
+.catSug button:active{transform:scale(.94)}
+.catSug .ic{width:30px;height:30px;border-radius:50%}
+.catSug .ic svg{width:17px;height:17px}
+.catSug button[aria-selected="true"]{background:color-mix(in srgb,var(--accent) 16%,var(--surface));color:var(--accent);font-weight:600}
+.catSug mark{background:none;color:var(--accent);font-weight:700}
+.catSug .new{padding:0 14px;background:transparent;border:1.5px dashed color-mix(in srgb,var(--accent) 55%,transparent);color:var(--accent);font-weight:600}
+.catNone{margin:4px 2px;font-size:14px;color:var(--muted)}
 .cat{display:grid;justify-items:center;gap:4px;font-size:12px;color:var(--muted);transition:color .2s}
 .cat .ic{transition:transform .3s var(--spring),box-shadow .2s;box-shadow:0 0 0 0 transparent}
 .cat[aria-pressed="true"]{color:var(--ink);font-weight:600}
@@ -792,7 +812,7 @@ html[data-v="set"] .hero{display:none}
 .snack button{flex:none;background:var(--gold);color:#1B1F27;font-weight:700;padding:7px 14px;border-radius:11px;transition:transform .2s var(--spring)}
 .snack button:active{transform:scale(.92)}
 
-@media (max-width:380px){.h-total{font-size:36px}.cats{grid-template-columns:repeat(4,1fr)}.coins{width:120px;opacity:.8}}
+@media (max-width:380px){.h-total{font-size:36px}.coins{width:120px;opacity:.8}}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
 
 /* ---------- v9 ---------- */
@@ -1217,12 +1237,11 @@ button.p-row{width:100%;text-align:left}
       <button class="x" id="closeSheet" aria-label="關閉"><svg width="16" height="16" viewBox="0 0 20 20" fill="none"><path d="m5 5 10 10M15 5 5 15" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button>
     </div>
     <div class="amt">
-      <div id="amtIc"></div>
-      <div class="nmw"><div class="nm" id="amtNm"></div><div class="cbud" id="cBud" hidden><i><i></i></i><span></span></div></div>
+      <button class="ctag" id="catTag" type="button" aria-expanded="false" aria-controls="catEd"><span id="amtIc"></span><span class="nmw"><span class="nmr"><span class="nm" id="amtNm"></span><svg class="tchev" width="12" height="12" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="m4 6 4 4 4-4" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span class="cbud" id="cBud" hidden><i><i></i></i><span></span></span></span></button>
       <button class="fxb" id="fxB" hidden></button>
       <div class="sum"><div class="ex" id="expr"></div><span class="v" id="amtV">0</span></div>
     </div>
-    <div class="cats" id="cats"></div>
+    <div class="catEd" id="catEd" hidden><input id="catQ" class="input" maxlength="6" placeholder="搜尋分類，或輸入新的名稱" aria-label="分類" autocomplete="off" enterkeyhint="done"><div class="catSug" id="catSug" role="listbox" aria-label="分類建議"></div></div>
     <div class="chiprow" id="accts"></div>
     <div class="meta">
       <input id="fDate" class="input n" type="date" aria-label="日期">
@@ -2793,26 +2812,60 @@ function drawCats(){
   setSeg($("#typeSeg"),F.type);
   const list=S.settings.cats[F.type]||[];
   if(!F.cat) F.cat=(list[0]||[""])[0];
-  const names=list.map(c=>c[0]); if(F.cat&&!names.includes(F.cat)) names.push(F.cat);
-  const box=$("#cats"); box.replaceChildren();
-  names.forEach(n=>{ const c=catOf(F.type,n), b=document.createElement("button"); b.className="cat"; b.setAttribute("aria-pressed",n===F.cat);
-    const e=icon(c.icon,c.color); const l=document.createElement("span"); l.textContent=n; b.append(e,l);
-    b.onclick=()=>{ if(F.cat!==n) dropSuggest(); F.cat=n; F.catLock=true; box.querySelectorAll(".cat").forEach(x=>x.setAttribute("aria-pressed",x===b)); drawHead(true); };
-    box.append(b); });
+  if(!$("#catEd").hidden) drawCatSug();
   const ab=$("#accts"); ab.replaceChildren();
   ACCTS.forEach(([a])=>{ const b=document.createElement("button"); b.textContent=a; b.setAttribute("aria-pressed",a===F.acct);
     b.onclick=()=>{ F.acct=a; ab.querySelectorAll("button").forEach(x=>x.setAttribute("aria-pressed",x===b)); }; ab.append(b); });
-  drawHead(false); drawAmount(false); catFade();
+  drawHead(false); drawAmount(false);
 }
-function catFade(){ const c=$("#cats"); c.style.setProperty("--ft",c.scrollTop>2?"22px":"0px"); c.style.setProperty("--fb",c.scrollTop+c.clientHeight<c.scrollHeight-2?"22px":"0px"); }
-$("#cats").addEventListener("scroll",catFade,{passive:true});
+/* 分類標籤：點一下改分類，打字時像搜尋一樣提示 */
+const CATED={use:{}};
+function catWait(on){ $("#amtNm").classList.toggle("wait",!!on); $("#catTag").setAttribute("aria-busy",on?"true":"false"); }
+function openCatEd(){
+  const u={}; histItems().forEach(i=>{ if(i.type===F.type) u[i.cat]=(u[i.cat]||0)+1; }); CATED.use=u;
+  $("#catEd").hidden=false; $("#catTag").setAttribute("aria-expanded","true"); $("#catQ").value=""; drawCatSug();
+  $("#catQ").focus({preventScroll:true});
+}
+function closeCatEd(){ $("#catEd").hidden=true; $("#catTag").setAttribute("aria-expanded","false"); if(document.activeElement===$("#catQ")) $("#catQ").blur(); }
+function hlName(n,q){
+  const w=el("span"); if(!q){ w.textContent=n; return w; }
+  const i=n.indexOf(q);
+  if(i>=0){ w.append(n.slice(0,i)); w.append(el("mark","",q)); w.append(n.slice(i+q.length)); return w; }
+  [...n].forEach(ch=>{ if(q.includes(ch)) w.append(el("mark","",ch)); else w.append(ch); }); return w;
+}
+function drawCatSug(){
+  const q=$("#catQ").value.trim(), box=$("#catSug"), names=(S.settings.cats[F.type]||[]).map(c=>c[0]), u=CATED.use;
+  if(F.cat&&!names.includes(F.cat)) names.push(F.cat);
+  const score=n=>{ if(!q) return 1; if(n===q) return 100; if(n.startsWith(q)) return 60; if(n.includes(q)) return 40;
+    const k=[...q].filter(ch=>n.includes(ch)).length; return k?k*10:0; };
+  const L=names.map((n,i)=>({n,i,s:score(n)})).filter(x=>x.s>0).sort((a,b)=>b.s-a.s||(u[b.n]||0)-(u[a.n]||0)||a.i-b.i);
+  box.replaceChildren();
+  L.forEach(({n})=>{ const b=el("button"); b.type="button"; b.setAttribute("role","option"); b.setAttribute("aria-selected",n===F.cat);
+    b.append(catIcon(F.type,n),hlName(n,q)); b.onclick=()=>setCat(n); box.append(b); });
+  if(q&&!names.includes(q)){
+    if(okNewCat(q)&&(q.length>=2||!L.length)){ const b=el("button","new","＋ 新增「"+q+"」"); b.type="button"; b.onclick=()=>setCat(q,true); box.append(b); }
+    else if(!L.length) box.append(el("p","catNone","分類名稱不能有空格或符號"));
+  }
+}
+function setCat(n,isNew){
+  if(isNew&&!(S.settings.cats[F.type]||[]).some(c=>c[0]===n)) PEND_CAT[F.type+"|"+n]=PEND_CAT[F.type+"|"+n]||"tag";
+  if(F.cat!==n) dropSuggest();
+  F.cat=n; F.catLock=true; F.catBy="user"; clearTimeout(CATAI.t); CATAI.tok++; catWait(false);
+  closeCatEd(); drawHead(true);
+}
+$("#catTag").onclick=()=>{ if($("#catEd").hidden) openCatEd(); else closeCatEd(); };
+$("#catQ").addEventListener("input",drawCatSug);
+$("#catQ").addEventListener("keydown",e=>{
+  if(e.key==="Enter"){ e.preventDefault(); const b=$("#catSug").querySelector("button"); if(b) b.click(); }
+  else if(e.key==="Escape"){ e.preventDefault(); e.stopPropagation(); closeCatEd(); }
+});
 function openSheet(item,pre,isDraft){
   const p=item?null:(pre||predict()), auto=!item&&!pre;
   F.editing=item||null; F.draft=isDraft?pre:null; F.armed=false;
   F.type=item?item.type:(p.type||"exp"); F.cat=item?item.cat:(p.cat||null);
   F.acct=item?(item.acct||"現金"):(p.acct||lastAcct()||"現金");
   F.expr=item?String(item.amount):(p.amount?String(p.amount):"");
-  F.pre=auto&&!!p.amount; F.autoNote=auto&&!!p.note; F.rep=!!(item&&item.rid); F.catLock=false; F.catBy=null; clearTimeout(F.catT); clearTimeout(CATAI.t); CATAI.tok++;
+  F.pre=auto&&!!p.amount; F.autoNote=auto&&!!p.note; F.rep=!!(item&&item.rid); F.catLock=false; F.catBy=null; clearTimeout(F.catT); clearTimeout(CATAI.t); CATAI.tok++; catWait(false); closeCatEd();
   $("#fDate").value=item?item.date:(p.date||(S.view==="cal"&&S.selDay?S.selDay:(isCurMonth()?todayStr():S.y+"-"+p2(S.m)+"-01")));
   $("#fNote").value=item?(item.note||""):(p.note||"");
   $("#fRep").setAttribute("aria-pressed",F.rep);
@@ -2946,19 +2999,18 @@ function autoCat(){
   const note=$("#fNote").value.trim(), c=noteCat(F.type,note), tok=++CATAI.tok; clearTimeout(CATAI.t);
   if(!c){
     if(AI.s&&!F.editing&&note.length>=2){ const type=F.type;
-      CATAI.t=setTimeout(()=>aiCat(type,note).then(x=>{ if(!x||tok!==CATAI.tok||F.catLock||F.type!==type||!$("#sheet").classList.contains("on")||$("#fNote").value.trim()!==note) return; F.catBy="ai"; pickCat(x); }),500); }
+      catWait(true);
+      CATAI.t=setTimeout(()=>aiCat(type,note).then(x=>{ if(tok!==CATAI.tok) return; catWait(false); if(!x||F.catLock||F.type!==type||!$("#sheet").classList.contains("on")||$("#fNote").value.trim()!==note) return; F.catBy="ai"; pickCat(x); }),500); }
+    else catWait(false);
     return;
   }
-  F.catBy="note"; pickCat(c);
+  catWait(false); F.catBy="note"; pickCat(c);
 }
 function pickCat(c){
   if(c===F.cat) return;
-  F.cat=c; let hit=null;
-  $("#cats").querySelectorAll(".cat").forEach(b=>{ const on=b.lastChild.textContent===c; b.setAttribute("aria-pressed",on); b.classList.remove("auto"); if(on) hit=b; });
-  if(!hit){ drawCats(); hit=[...$("#cats").querySelectorAll(".cat")].find(b=>b.lastChild.textContent===c); }
-  if(hit){ void hit.offsetWidth; hit.classList.add("auto"); const box=$("#cats"), t=hit.getBoundingClientRect().top-box.getBoundingClientRect().top+box.scrollTop;
-    if(t<box.scrollTop||t+hit.offsetHeight>box.scrollTop+box.clientHeight) box.scrollTo({top:t-8,behavior:reduce?"auto":"smooth"}); }
-  drawHead(true);
+  F.cat=c; drawHead(true);
+  const t=$("#catTag"); t.classList.remove("auto"); void t.offsetWidth; t.classList.add("auto");
+  if(!$("#catEd").hidden) drawCatSug();
 }
 $("#fRep").onclick=()=>{ F.rep=!F.rep; $("#fRep").setAttribute("aria-pressed",F.rep); if(F.rep&&F.inst){ F.inst=null; if(F.xopen==="inst") F.xopen=null; drawInstBox(); drawX(); } };
 $("#delBtn").onclick=()=>{
@@ -4038,7 +4090,7 @@ document.addEventListener("keydown",e=>{ if(e.key==="Escape"&&!$("#chat").hidden
 function syncAIEntry(){ const on=!!AI.s; $("#aiBtn").hidden=!on; $("#aiReport").hidden=!on||!S.items.length; $("#aiRec").hidden=!on; }
 
 /* ---------- boot ---------- */
-const APP_VER="1.9.0";
+const APP_VER="1.10.0";
 $("#appVer").textContent="日日帳 v"+APP_VER;
 { const box=$("#accPick"), cur=document.documentElement.dataset.accent||"";
   ACCENTS.forEach(([a,n,c,c2])=>{ const b=el("button"); b.dataset.a=a; b.setAttribute("aria-pressed",a===cur); b.style.setProperty("--c",c); b.style.setProperty("--c2",c2); b.append(el("i"),el("span","",n));
