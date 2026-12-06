@@ -698,6 +698,7 @@ html[data-v="set"] .hero{display:none}
 .sw .item.snap{transition:transform .45s var(--spring),background .2s}
 .bgL,.bgR{position:absolute;inset:0;display:flex;align-items:center;padding:0 24px;opacity:0;transition:opacity .3s}
 .sw.drag .bgL,.sw.drag .bgR{transition:none}
+.sw.drag .item{transition:none;will-change:transform}
 .bgL{background:var(--gold);color:#1B1F27}
 .bgR{background:var(--spend);color:#fff;justify-content:flex-end}
 .bgL svg,.bgR svg{transition:transform .3s var(--spring)}
@@ -1756,25 +1757,27 @@ function itemRow(it,i){
 }
 function swipeable(wrap,row,it){
   const bgL=wrap.querySelector(".bgL"), bgR=wrap.querySelector(".bgR"), TH=88;
-  let x0=0,y0=0,dx=0,pid=null,drag=false,moved=false;
+  let x0=0,y0=0,dx=0,pid=null,drag=false,moved=false,raf=0;
+  // 跟手：每一幀只畫一次，不經過 CSS 過渡（過渡會讓每次移動都重新起跑，看起來在抖）
+  const paint=()=>{ raf=0; const ad=Math.abs(dx), r=ad>TH?TH+(ad-TH)*.35:ad;
+    row.style.transform="translate3d("+(Math.sign(dx)*r)+"px,0,0)";
+    bgL.style.opacity=dx>0?Math.min(1,dx/TH):0; bgR.style.opacity=dx<0?Math.min(1,-dx/TH):0;
+    wrap.classList.toggle("arm",ad>TH); };
   row.addEventListener("pointerdown",e=>{ if(e.button) return; x0=e.clientX; y0=e.clientY; dx=0; pid=e.pointerId; drag=false; moved=false; row.classList.remove("snap"); });
   row.addEventListener("pointermove",e=>{
     if(DR.on) return;
     if(pid!==e.pointerId) return;
     const mx=e.clientX-x0, my=e.clientY-y0;
     if(!drag){
-      if(Math.abs(mx)>10&&Math.abs(mx)>Math.abs(my)*1.3){ drag=true; moved=true; wrap.classList.add("drag"); try{ row.setPointerCapture(pid); }catch(_){} }
+      if(Math.abs(mx)>10&&Math.abs(mx)>Math.abs(my)*1.3){ drag=true; moved=true; x0=e.clientX; wrap.classList.add("drag"); try{ row.setPointerCapture(pid); }catch(_){} }
       else if(Math.abs(my)>10){ pid=null; return; }
       else return;
     }
-    dx=mx; const ad=Math.abs(dx), r=ad>TH?TH+(ad-TH)*.35:ad;
-    row.style.transform="translateX("+(Math.sign(dx)*r)+"px)";
-    bgL.style.opacity=dx>0?Math.min(1,dx/TH):0; bgR.style.opacity=dx<0?Math.min(1,-dx/TH):0;
-    wrap.classList.toggle("arm",ad>TH);
+    dx=e.clientX-x0; if(!raf) raf=requestAnimationFrame(paint);
   });
   const end=e=>{
     if(pid!==e.pointerId) return; pid=null;
-    if(!drag) return; drag=false; wrap.classList.remove("drag");
+    if(!drag) return; drag=false; if(raf){ cancelAnimationFrame(raf); raf=0; } wrap.classList.remove("drag");
     row.classList.add("snap");
     if(dx<-TH){ row.style.transform="translateX(-110%)"; swipeDelete(it,wrap); return; }
     row.style.transform="";
@@ -4108,7 +4111,7 @@ document.addEventListener("keydown",e=>{ if(e.key==="Escape"&&!$("#chat").hidden
 function syncAIEntry(){ const on=!!AI.s; $("#aiBtn").hidden=!on; $("#aiReport").hidden=!on||!S.items.length; $("#aiRec").hidden=!on; }
 
 /* ---------- boot ---------- */
-const APP_VER="1.11.0";
+const APP_VER="1.11.1";
 $("#appVer").textContent="日日帳 v"+APP_VER;
 { const box=$("#accPick"), cur=document.documentElement.dataset.accent||"";
   ACCENTS.forEach(([a,n,c,c2])=>{ const b=el("button"); b.dataset.a=a; b.setAttribute("aria-pressed",a===cur); b.style.setProperty("--c",c); b.style.setProperty("--c2",c2); b.append(el("i"),el("span","",n));
