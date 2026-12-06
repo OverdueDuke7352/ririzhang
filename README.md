@@ -4,7 +4,7 @@
 
 網址：<https://overdueduke7352.github.io/ririzhang/>
 
-目前版本：**v1.3.0**。各版本的更新內容在 [CHANGELOG.md](CHANGELOG.md)，App 的「設定」頁最下面也會顯示目前版本。
+目前版本：**v1.3.1**。各版本的更新內容在 [CHANGELOG.md](CHANGELOG.md)，App 的「設定」頁最下面也會顯示目前版本。
 
 ## 功能
 
