@@ -14,7 +14,7 @@
 <script>
 /* Offline build: stands in for claude.ai capabilities. Data stays in this browser; AI uses the user's own API key. */
 (()=>{
-  const SDK="https://cdn.jsdelivr.net/npm/@anthropic-ai/sdk@1.12.0/+esm";
+  const SDK=new URL("anthropic-sdk.js",location.href).href;
   const get=k=>{ try{ return localStorage.getItem(k)||""; }catch(e){ return ""; } };
   const model=()=>get("rzo:model")||"claude-haiku-5-5";
   let sdkP=null;
@@ -369,6 +369,7 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
 .magic.drop::before{opacity:1;animation:flow 1.2s linear infinite}
 .magic.drop{transform:scale(1.02);transition:transform .25s var(--spring)}
 .btn.wipe{margin-top:26px;background:none;color:var(--spend);box-shadow:inset 0 0 0 1.5px color-mix(in srgb,var(--spend) 35%,transparent);transition:background .25s,color .25s,transform .2s var(--spring)}
+.appver{margin:22px 0 4px;text-align:center;font-size:12px;color:var(--muted);font-family:var(--f-num);letter-spacing:.02em}
 .btn.wipe.arm{background:var(--spend);color:#fff;box-shadow:none;animation:shake .4s}
 .btn.wipe.busy svg{animation:spin 1s linear infinite}
 .scan .qn{position:absolute;right:12px;top:10px;z-index:1;font-size:12px;font-weight:600;color:#fff;background:rgba(0,0,0,.35);padding:3px 9px;border-radius:99px}
@@ -690,6 +691,12 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
 .ob-foot{display:flex;align-items:center;gap:10px;font-size:13px;color:var(--muted)}
 .ob-foot b{font-family:var(--f-num);color:var(--ink);font-size:15px}
 .ob-foot .sp{flex:1}
+.inst-r{width:100%;text-align:left}.inst-r>.ic{flex:none}.inst-r:active{opacity:.7}
+.inst-t{flex:1;min-width:0}
+.inst-t small{display:block;color:var(--muted);font-size:12px}
+.ipb{display:block;height:4px;border-radius:2px;background:var(--soft);margin-top:7px;overflow:hidden}
+.ipb i{display:block;height:100%;border-radius:inherit;background:var(--accent);transform-origin:left;animation:ipb .9s var(--ease) both .15s}
+@keyframes ipb{from{transform:scaleX(0)}}
 .ob-foot .rmv{width:32px;height:32px;border-radius:50%;display:grid;place-items:center;color:var(--muted);background:var(--surface)}
 
 /* amount head */
@@ -961,6 +968,10 @@ button.p-row{width:100%;text-align:left}
         <div class="h2">固定收支</div>
         <div class="card" id="recCard"></div>
       </div>
+      <div id="instWrap" hidden>
+        <div class="h2">分期付款</div>
+        <div class="card" id="instCard"></div>
+      </div>
       <div class="h2">分類<span class="seg" id="catSeg"><button data-t="exp" aria-pressed="true">支出</button><button data-t="inc" aria-pressed="false">收入</button></span></div>
       <div class="card">
         <div class="chips" id="chips" style="margin-top:0"></div>
@@ -977,6 +988,7 @@ button.p-row{width:100%;text-align:left}
       <button class="btn wide ghost" id="importBtn" style="margin-top:10px"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V4M7 9l5-5 5 5M5 20h14"/></svg>匯入 CSV</button>
       <input type="file" id="importIn" accept=".csv,text/csv" hidden>
       <button class="btn wide wipe" id="wipeBtn"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M9 7V4.5h6V7M6.5 7l1 13h9l1-13"/></svg><span>清除全部資料</span></button>
+      <div class="appver" id="appVer"></div>
     </main>
   </div>
 </div>
@@ -1014,9 +1026,11 @@ button.p-row{width:100%;text-align:left}
     <div class="xrow" id="xrow">
       <button class="xc" id="fTrip" aria-pressed="false" hidden></button>
       <button class="xc" id="fOwe" aria-pressed="false"></button>
+      <button class="xc" id="fInst" aria-pressed="false"></button>
       <button class="xc" id="fRep" aria-pressed="false"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 3l3 3-3 3"/><path d="M4 11V9a3 3 0 0 1 3-3h13"/><path d="M7 21l-3-3 3-3"/><path d="M20 13v2a3 3 0 0 1-3 3H4"/></svg><span>每月</span></button>
     </div>
     <div class="xbox" id="oweBox"><div></div></div>
+    <div class="xbox" id="instBox"><div></div></div>
     <button class="lnk" id="fLines"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2Z"/><path d="M9 8h6M9 12h6"/></svg><b>品項</b><span id="fLinesN"></span><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button>
     <div class="pad" id="pad">
       <button>7</button><button>8</button><button>9</button><button class="op" data-k="⌫" aria-label="刪除一位"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5h11v14H9l-6-7z"/><path d="m12 9 5 6M17 9l-5 6"/></svg></button>
@@ -1204,7 +1218,7 @@ const Store = {
 const now=new Date();
 const ZS={old:null,busy:false,mode:false,open:false,sig:""};
 const S={ y:now.getFullYear(), m:now.getMonth()+1, items:[], loaded:false, setLoaded:false,
-  settings:{budget:0,cats:JSON.parse(JSON.stringify(DEFAULT_CATS)),rec:[],since:null,cb:{},trips:[]},
+  settings:{budget:0,cats:JSON.parse(JSON.stringify(DEFAULT_CATS)),rec:[],since:null,cb:{},trips:[],inst:[]},
   view:"list", statType:"exp", catType:"exp", pickIcon:"food", q:"", selDay:null, anim:true, flash:null, dir:"" };
 let unwatch=()=>{};
 const H={docs:{},ready:false};
@@ -1266,7 +1280,7 @@ function predict(){
   const b=bucket(new Date().getHours()), t=Date.now(), cats=(S.settings.cats.exp||[]).map(c=>c[0]);
   const sc={}, combo={};
   histItems().forEach(i=>{
-    if(i.type==="inc"||i.rid||!i.ts||!cats.includes(i.cat)) return;
+    if(i.type==="inc"||i.rid||i.inst||!i.ts||!cats.includes(i.cat)) return;
     const ib=bucket(new Date(i.ts).getHours()), w=(ib===b?1:.15)*Math.exp(-((t-i.ts)/864e5)/30);
     sc[i.cat]=(sc[i.cat]||0)+w;
     if(ib===b){ const k=i.cat+"|"+(i.note||"")+"|"+i.amount; const c=combo[k]||(combo[k]={n:0,w:0,i}); c.n++; c.w+=w; if(i.ts>c.i.ts) c.i=i; }
@@ -1281,7 +1295,7 @@ function predict(){
 function quickList(){
   const b=bucket(new Date().getHours()), t=Date.now(), m={};
   histItems().forEach(i=>{
-    if(i.type==="inc"||i.rid) return;
+    if(i.type==="inc"||i.rid||i.inst) return;
     const k=i.cat+"|"+(i.note||"")+"|"+i.amount, ib=i.ts?bucket(new Date(i.ts).getHours()):-1;
     const w=(ib===b?2:1)*Math.exp(-((t-(i.ts||t))/864e5)/45);
     const c=m[k]||(m[k]={n:0,w:0,i}); c.n++; c.w+=w; if((i.ts||0)>(c.i.ts||0)) c.i=i;
@@ -1462,7 +1476,8 @@ function itemRow(it,i){
   const t=el("div","t"), b=el("b","",it.note||it.cat), s=el("small");
   if(it.rid) s.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true">'+ICONS.repeat+'</svg>';
   if(it.trip) s.insertAdjacentHTML("beforeend",'<svg viewBox="0 0 24 24" aria-hidden="true">'+ICONS.plane+'</svg>');
-  s.append([it.note?it.cat:null,it.acct,it.fx&&it.fx.c?fmtFx(it.fx.c,it.fx.a):null].filter(Boolean).join(" · "));
+  if(it.inst) s.insertAdjacentHTML("beforeend",'<svg viewBox="0 0 24 24" aria-hidden="true">'+ICONS.card+'</svg>');
+  s.append([it.note?it.cat:null,it.acct,it.inst?it.inst.k+"/"+it.inst.n+" 期":null,it.fx&&it.fx.c?fmtFx(it.fx.c,it.fx.a):null].filter(Boolean).join(" · "));
   if(it.owe&&it.owe.a){ s.append(" · "); s.append(el("span","ob2",it.owe.who+" 欠 "+fmt(it.owe.a))); }
   t.append(b,s);
   const a=el("div","a"+(it.type==="inc"?" inc":""),(it.type==="inc"?"+":"−")+fmt(it.amount));
@@ -1500,14 +1515,15 @@ function swipeable(wrap,row,it){
   row.addEventListener("click",e=>{ if(moved){ moved=false; e.preventDefault(); e.stopImmediatePropagation(); } },true);
 }
 function swipeDelete(it,wrap){
-  const fin=()=>{ delItem(it); render(); };
+  const ip=it.inst&&instPlan(it.inst.g);
+  const fin=()=>{ if(ip) instDrop(ip); else delItem(it); render(); };
   if(reduce) fin();
   else { wrap.style.height=wrap.offsetHeight+"px"; wrap.style.transition="height .3s var(--ease) .12s, opacity .3s .12s";
     requestAnimationFrame(()=>{ wrap.style.height="0px"; wrap.style.opacity="0"; }); setTimeout(fin,440); }
-  snack("已刪除 "+(it.note||it.cat),()=>{ addItem(Object.assign({},it,{del:0})); render(); });
+  snack("已刪除 "+(it.note||it.cat)+(ip?" 共 "+ip.n+" 期":""),()=>{ if(ip) instRestore(ip); else addItem(Object.assign({},it,{del:0})); render(); });
 }
 function dupItem(it,wrap){
-  const n=Object.assign({},it,{id:uid(),date:todayStr(),ts:Date.now(),rid:"",del:0,owe:null,ord:null,trip:tripFor(todayStr())});
+  const n=Object.assign({},it,{id:uid(),date:todayStr(),ts:Date.now(),rid:"",del:0,owe:null,inst:null,ord:null,trip:tripFor(todayStr())});
   flyCoin(wrap); celebrate(); addItem(n); render();
   snack("複製到今天 "+(n.note||n.cat),()=>{ delItem(n); render(); });
 }
@@ -1697,6 +1713,20 @@ function renderSettings(){
     x.onclick=()=>{ S.settings.rec=rules.filter(z=>z.id!==r.id); saveSettings(); };
     const c=catOf(r.type,r.cat); row.append(icon(c.icon,c.color),t,a,x); rc.append(row);
   });
+  { const td=todayStr(), plans=(S.settings.inst||[]).filter(p=>instDate(p.s,p.n)>=td).sort((a,b)=>a.s<b.s?-1:1), ic=$("#instCard");
+    $("#instWrap").hidden=!plans.length; ic.replaceChildren();
+    plans.forEach((p,i)=>{
+      let k=0; for(let j=1;j<=p.n;j++) if(instDate(p.s,j)<=td) k=j;
+      let left=0; for(let j=k+1;j<=p.n;j++) left+=instAmt(p.t,p.n,j);
+      const row=el("button","acct inst-r"); row.style.animation="fadeUp .4s var(--ease) both "+(i*50)+"ms";
+      const t=el("span","inst-t"); t.append(el("div","",p.note||p.cat),el("small","",k+"/"+p.n+" 期 · 每月 "+(+p.s.slice(8,10))+" 日 · "+(p.acct||"現金")));
+      const bar=el("i","ipb"), fill=el("i"); fill.style.width=(k/p.n*100)+"%"; bar.append(fill); t.append(bar);
+      const a=el("b","","剩 "+fmt(left)); a.style.whiteSpace="nowrap";
+      const c=catOf("exp",p.cat); row.append(icon(c.icon,c.color),t,a);
+      row.onclick=()=>openSheet(instItems(p)[Math.max(0,k-1)]);
+      ic.append(row);
+    });
+  }
   setSeg($("#catSeg"),S.catType);
   const ch=$("#chips"); ch.replaceChildren();
   (S.settings.cats[S.catType]||[]).forEach(([name,ci,ic])=>{
@@ -2288,7 +2318,7 @@ $("#importBtn").onclick=()=>$("#importIn").click();
     clearTimeout(t); reset(); b.classList.add("busy");
     try{
       const keys=Object.keys(await Store.allMonths()).concat("owe");
-      S.settings={budget:0,cats:JSON.parse(JSON.stringify(DEFAULT_CATS)),rec:[],since:null,cb:{},trips:[]};
+      S.settings={budget:0,cats:JSON.parse(JSON.stringify(DEFAULT_CATS)),rec:[],since:null,cb:{},trips:[],inst:[]};
       await Store.saveSettings(S.settings);
       await Store.wipe(keys);
       recDone.clear(); AI.pending=[]; ZS.old=null; ZS.mode=false; ZS.open=false;
@@ -2323,7 +2353,7 @@ function drawAmount(bump){
   if(bump&&!reduce){ v.classList.remove("bump"); void v.offsetWidth; v.classList.add("bump"); }
   $("#okBtn").textContent=has?"=":"完成";
   const zz=$("#pad [data-k='00'],#pad [data-k='.']"), dot=!!(F.fx&&curDec(F.fx)); if(zz){ zz.dataset.k=dot?".":"00"; zz.textContent=dot?".":"00"; }
-  refreshOwe(); drawCb(); if(F.owe&&F.owe.who) drawX();
+  refreshOwe(); refreshInst(); drawCb(); if((F.owe&&F.owe.who)||(F.inst&&F.inst.n)) drawX();
 }
 function drawHead(swap){
   const box=$("#amtIc"); box.replaceChildren(); const e=catIcon(F.type,F.cat); if(swap) e.classList.add("swap"); box.append(e);
@@ -2371,8 +2401,12 @@ function openSheet(item,pre,isDraft){
     else if(src&&src.owe&&src.owe.a) F.expr=String((+src.amount||0)+(+src.owe.a||0));
     if(F.fx&&!src){ F.expr=""; F.pre=false; }
   }
-  $("#delRow").hidden=!item; const db=$("#delBtn"); db.textContent="刪除"; db.classList.remove("arm");
-  drawCats(); drawOweBox(); drawX();
+  F.inst=null;
+  { const ip=item&&item.inst&&instPlan(item.inst.g);
+    if(ip){ F.inst={n:ip.n}; F.expr=String(ip.t); F.cat=ip.cat; F.acct=ip.acct||"現金"; $("#fDate").value=ip.s; $("#fNote").value=ip.note||""; F.owe=null; F.fx=null; } }
+  F.delL=F.inst?"刪除全部 "+F.inst.n+" 期":"刪除";
+  $("#delRow").hidden=!item; const db=$("#delBtn"); db.textContent=F.delL; db.classList.remove("arm");
+  drawCats(); drawOweBox(); drawInstBox(); drawX();
   const sh=$("#sheet"),sc=$("#scrim"); sh.hidden=false; sc.hidden=false; sh.scrollTop=0;
   requestAnimationFrame(()=>requestAnimationFrame(()=>{ sh.classList.add("on"); sc.classList.add("on"); }));
 }
@@ -2387,7 +2421,23 @@ function celebrate(){
 function save(){
   const T=totalNT(), oweA=oweNT(), amount=T-oweA;
   if(T<=0){ const v=$("#amtV"); v.style.animation="shake .4s"; setTimeout(()=>v.style.animation="",400); return; }
-  const date=$("#fDate").value||todayStr(), ed=F.editing;
+  const date=$("#fDate").value||todayStr(); let ed=F.editing;
+  const edP=ed&&ed.inst?instPlan(ed.inst.g):null;
+  if(F.inst&&F.inst.n>=2&&F.type!=="inc"){
+    const p={g:edP?edP.g:uid().slice(-8),n:F.inst.n,t:T,s:date,cat:F.cat,acct:F.acct,note:$("#fNote").value.trim(),lines:F.lines||[],trip:F.trip||"",ts:edP?(edP.ts||Date.now()):Date.now()};
+    const bB=budgetBefore(F.cat,date,ed?ed.id:"");
+    if(edP) instRemove(edP); else if(ed) delItem(ed);
+    if(ed&&ed.rid) S.settings.rec=(S.settings.rec||[]).filter(x=>x.id!==ed.rid);
+    S.settings.inst=(S.settings.inst||[]).filter(x=>x.g!==p.g).concat(p);
+    instAdd(p); Store.saveSettings(S.settings).catch(()=>{});
+    if(F.draft){ const k=AI.pending.indexOf(F.draft); if(k>=0) AI.pending.splice(k,1); renderAI(); }
+    try{ localStorage.setItem("ririzhang:lastAcct",F.acct); }catch(e){}
+    if(S.view==="cal") S.selDay=date;
+    closeSheet(); celebrate(); render();
+    budgetToast(F.cat,bB,bB+instAmt(T,p.n,1));
+    return;
+  }
+  if(edP){ instDrop(edP); ed=null; }
   if(amount<=0){ if(ed) delItem(ed); if(F.draft){ const k=AI.pending.indexOf(F.draft); if(k>=0) AI.pending.splice(k,1); renderAI(); }
     oweOnly(F.owe.who,oweA,$("#fNote").value.trim()||F.cat,date); closeSheet(); celebrate(); render(); return; }
   const bBefore=F.type==="exp"?budgetBefore(F.cat,date,ed?ed.id:""):null;
@@ -2419,7 +2469,7 @@ function key(k){
   drawAmount(true);
 }
 $("#pad").onclick=e=>{ const b=e.target.closest("button"); if(b) key(b.dataset.k||b.textContent.trim()); };
-$("#typeSeg").onclick=e=>{ const b=e.target.closest("button"); if(b&&b.dataset.t!==F.type){ dropSuggest(); F.type=b.dataset.t; F.cat=null; F.catLock=false; drawCats(); drawHead(true); autoCat(); } };
+$("#typeSeg").onclick=e=>{ const b=e.target.closest("button"); if(b&&b.dataset.t!==F.type){ dropSuggest(); F.type=b.dataset.t; F.cat=null; F.catLock=false; drawCats(); drawHead(true); autoCat(); if(F.xopen==="inst") F.xopen=null; drawInstBox(); drawX(); } };
 $("#fNote").addEventListener("input",()=>{ F.autoNote=false; clearTimeout(F.catT); F.catT=setTimeout(autoCat,260); });
 function autoCat(){
   if(F.catLock) return;
@@ -2431,13 +2481,14 @@ function autoCat(){
     if(t<box.scrollTop||t+hit.offsetHeight>box.scrollTop+box.clientHeight) box.scrollTo({top:t-8,behavior:reduce?"auto":"smooth"}); }
   drawHead(true);
 }
-$("#fRep").onclick=()=>{ F.rep=!F.rep; $("#fRep").setAttribute("aria-pressed",F.rep); };
+$("#fRep").onclick=()=>{ F.rep=!F.rep; $("#fRep").setAttribute("aria-pressed",F.rep); if(F.rep&&F.inst){ F.inst=null; if(F.xopen==="inst") F.xopen=null; drawInstBox(); drawX(); } };
 $("#delBtn").onclick=()=>{
   const b=$("#delBtn");
-  if(!F.armed){ F.armed=true; b.textContent="確定刪除"; b.classList.add("arm"); setTimeout(()=>{ if(F.armed){ F.armed=false; b.textContent="刪除"; b.classList.remove("arm"); } },3000); return; }
+  if(!F.armed){ F.armed=true; b.textContent="確定刪除"; b.classList.add("arm"); setTimeout(()=>{ if(F.armed){ F.armed=false; b.textContent=F.delL||"刪除"; b.classList.remove("arm"); } },3000); return; }
   const it=F.editing; closeSheet();
   const row=document.querySelector('.sw[data-id="'+it.id+'"]');
-  const finish=()=>{ delItem(it); render(); };
+  const ip=it.inst&&instPlan(it.inst.g);
+  const finish=()=>{ if(ip) instDrop(ip); else delItem(it); render(); };
   if(row&&!reduce){ row.classList.add("out"); setTimeout(finish,320); } else finish();
 };
 { const fab=$("#fab"); let t=0, lp=false, eat=false, sx=0, sy=0;
@@ -2629,6 +2680,51 @@ function oweRow(o,isDone){
   return r;
 }
 
+/* ---------- installments ---------- */
+const INST_N=[3,6,12,24];
+function instDate(s,j){ const m0=+s.slice(5,7)-1+(j-1), Y=+s.slice(0,4)+Math.floor(m0/12), M=m0%12+1; return Y+"-"+p2(M)+"-"+p2(Math.min(+s.slice(8,10),new Date(Y,M,0).getDate())); }
+function instAmt(t,n,j){ const b=Math.floor(t/n); return j===1?t-b*(n-1):b; }
+const instPlan=g=>(S.settings.inst||[]).find(p=>p.g===g)||null;
+function instItems(p){
+  const out=[];
+  for(let j=1;j<=p.n;j++){ const date=instDate(p.s,j);
+    out.push({id:"i"+p.g+"-"+j,type:"exp",amount:instAmt(p.t,p.n,j),cat:p.cat,acct:p.acct||"現金",date,note:p.note||"",ts:j===1?(p.ts||Date.now()):new Date(date+"T09:00:00").getTime(),rid:"",del:0,lines:j===1?(p.lines||[]):[],owe:null,fx:null,trip:j===1?(p.trip||""):"",ord:null,inst:{g:p.g,n:p.n,k:j}}); }
+  return out;
+}
+function instAdd(p){ instItems(p).forEach(it=>addItem(it)); }
+function instRemove(p){ for(let j=1;j<=p.n;j++) delItem({id:"i"+p.g+"-"+j,date:instDate(p.s,j)}); }
+function instDrop(p){ instRemove(p); S.settings.inst=(S.settings.inst||[]).filter(x=>x.g!==p.g); Store.saveSettings(S.settings).catch(()=>{}); }
+function instRestore(p){ S.settings.inst=(S.settings.inst||[]).filter(x=>x.g!==p.g).concat(p); instAdd(p); Store.saveSettings(S.settings).catch(()=>{}); }
+$("#fInst").onclick=()=>{
+  F.xopen=F.xopen==="inst"?null:"inst";
+  if(F.xopen==="inst"){ if(!F.inst) F.inst={n:0}; if(F.owe){ F.owe=null; drawOweBox(); drawCb(); } if(F.rep){ F.rep=false; $("#fRep").setAttribute("aria-pressed",false); } }
+  if(F.inst&&!(F.inst.n>=2)&&F.xopen!=="inst") F.inst=null;
+  drawInstBox(); drawX();
+};
+$("#fDate").addEventListener("change",()=>refreshInst());
+const IB={};
+function drawInstBox(){
+  const box=$("#instBox").firstElementChild; box.replaceChildren(); IB.sp=null; if(F.xopen!=="inst") return;
+  const o=F.inst||(F.inst={n:0}), w=el("div","ob"), sp=el("div","ob-split");
+  const ai=document.createElement("input"); ai.className="input"; ai.inputMode="numeric"; ai.placeholder="期數"; ai.setAttribute("aria-label","期數"); ai.enterKeyHint="done";
+  INST_N.forEach(k=>{ const b=el("button","",k+" 期"); b.dataset.k=k; b.onclick=()=>{ o.n=k; ai.value=""; refreshInst(); drawX(); }; sp.append(b); });
+  ai.oninput=()=>{ const v=Math.round(+ai.value.replace(/[^\d]/g,"")||0); o.n=v>=2&&v<=60?v:0; refreshInst(); drawX(); };
+  if(o.n&&!INST_N.includes(o.n)) ai.value=o.n;
+  sp.append(ai);
+  const ft=el("div","ob-foot"), per=el("b"), end=el("span"), rm=el("button","rmv");
+  rm.setAttribute("aria-label","取消分期"); rm.innerHTML=svgI("trash",16);
+  rm.onclick=()=>{ F.inst=null; F.xopen=null; drawInstBox(); drawX(); };
+  ft.append("每期 ",per,el("span","sp"),end,rm); w.append(sp,ft); box.append(w);
+  Object.assign(IB,{sp,per,end}); refreshInst();
+}
+function refreshInst(){
+  if(F.xopen!=="inst"||!F.inst||!IB.sp) return;
+  const n=F.inst.n, T=totalNT(), d=$("#fDate").value||todayStr();
+  IB.sp.querySelectorAll("button").forEach(b=>b.setAttribute("aria-pressed",+b.dataset.k===n));
+  IB.per.textContent=n>=2&&T>0?fmt(instAmt(T,n,2)):"—";
+  IB.end.textContent=n>=2?"到 "+(+instDate(d,n).slice(0,4))+"/"+(+instDate(d,n).slice(5,7)):"";
+}
+
 /* ---------- sheet extras: trip / fx / owe / invoice / category budget ---------- */
 function fxRate(){ if(!F.fx) return 1; return F.fxr||(tripById(F.trip)||{}).rate||1; }
 function totalNT(){ const v=Math.max(0,evalExpr(F.expr)); return F.fx?Math.round(v*fxRate()):Math.round(v); }
@@ -2643,6 +2739,10 @@ function drawX(){
   ob.append(el("span","",ok?F.owe.who:"代墊")); if(ok) ob.append(el("span","n",fmt(oweNT())));
   ob.setAttribute("aria-pressed",ok); ob.classList.toggle("open",F.xopen==="owe");
   $("#oweBox").classList.toggle("on",F.xopen==="owe");
+  { const ib=$("#fInst"), io=!!(F.inst&&F.inst.n>=2), inc=F.type==="inc"; ib.hidden=inc; ib.innerHTML=svgI("card",16);
+    ib.append(el("span","",io?F.inst.n+" 期":"分期")); if(io&&totalNT()>0) ib.append(el("span","n",fmt(instAmt(totalNT(),F.inst.n,2))));
+    ib.setAttribute("aria-pressed",io); ib.classList.toggle("open",F.xopen==="inst");
+    $("#instBox").classList.toggle("on",F.xopen==="inst"&&!inc); }
   const cur=F.fx||(tr&&tr.cur), fb=$("#fxB"), show=!!(F.trip&&cur&&cur!=="TWD");
   fb.hidden=!show; if(show) fb.textContent=F.fx?F.fx:"NT$";
 }
@@ -2664,6 +2764,7 @@ $("#fTrip").onclick=()=>{
 $("#fOwe").onclick=()=>{
   F.xopen=F.xopen==="owe"?null:"owe";
   if(F.xopen==="owe"&&!F.owe) F.owe={who:"",a:0,k:2};
+  if(F.xopen==="owe"&&F.inst){ F.inst=null; drawInstBox(); }
   drawOweBox(); drawX();
   if(F.xopen==="owe"&&!recentNames().length) setTimeout(()=>{ const i=$("#oweBox input"); i&&i.focus({preventScroll:true}); },250);
 };
@@ -2843,7 +2944,7 @@ function calcInsights(){
   const since=sinceDate(), td=todayStr(); if(!since) return [];
   const span=daysBetween(since,td)+1, nW=Math.min(4,Math.floor(span/7)-1); if(nW<2) return [];
   const by={}, cnt={};
-  knownItems().forEach(i=>{ if(i.type==="inc"||i.rid||i.trip) return; const d=daysBetween(i.date,td); if(d<0) return; const w=Math.floor(d/7); if(w>nW) return; (by[i.cat]=by[i.cat]||new Array(nW+1).fill(0))[w]+=i.amount; if(w) cnt[i.cat]=(cnt[i.cat]||0)+1; });
+  knownItems().forEach(i=>{ if(i.type==="inc"||i.rid||i.trip||i.inst) return; const d=daysBetween(i.date,td); if(d<0) return; const w=Math.floor(d/7); if(w>nW) return; (by[i.cat]=by[i.cat]||new Array(nW+1).fill(0))[w]+=i.amount; if(w) cnt[i.cat]=(cnt[i.cat]||0)+1; });
   const out=[];
   Object.entries(by).forEach(([cat,r])=>{ const base=r.slice(1).reduce((a,b)=>a+b,0)/nW, cur=r[0]; if(r.slice(1).filter(v=>v>0).length<Math.max(2,nW-1)||(cnt[cat]||0)<nW*1.5) return;
     if(base>=100&&cur>=base*1.3&&cur-base>=200) out.push({k:"up",cat,cur,base,pct:Math.round((cur/base-1)*100),r});
@@ -3104,6 +3205,9 @@ async function siriRun(){
 }
 
 /* ---------- boot ---------- */
+const APP_VER="1.0.0";
+$("#appVer").textContent="日日帳 v"+APP_VER;
+{ let pv=null; try{ pv=localStorage.getItem("ririzhang:ver"); localStorage.setItem("ririzhang:ver",APP_VER); }catch(e){} if(pv&&pv!==APP_VER) setTimeout(()=>toast("已更新到 v"+APP_VER),900); }
 { const vm=document.querySelector('meta[name="viewport"]'); if(vm&&!/maximum-scale/.test(vm.content)) vm.content+=",maximum-scale=1"; }
 render();
 Store.init().then(()=>{
@@ -3114,6 +3218,7 @@ Store.init().then(()=>{
       S.settings.rec=Array.isArray(doc.rec)?JSON.parse(JSON.stringify(doc.rec)).filter(r=>r&&r.id&&r.amount>0&&r.day>=1&&r.day<=31):[];
       S.settings.since=typeof doc.since==="string"?doc.since:null;
       const cb={}; if(doc.cb&&typeof doc.cb==="object") Object.entries(doc.cb).forEach(([k,v])=>{ v=Math.round(+v||0); if(v>0) cb[k]=v; }); S.settings.cb=cb;
+      S.settings.inst=Array.isArray(doc.inst)?JSON.parse(JSON.stringify(doc.inst)).filter(p=>p&&p.g&&p.n>=2&&p.n<=60&&p.t>0&&/^\d{4}-\d{2}-\d{2}$/.test(p.s)):[];
       S.settings.trips=Array.isArray(doc.trips)?JSON.parse(JSON.stringify(doc.trips)).filter(t=>t&&t.id&&t.from&&CUR[t.cur]&&+t.rate>0):[];
     }
     S.setLoaded=true; applyRecurring(); render();
@@ -3138,6 +3243,12 @@ siriRun(); addEventListener("hashchange",siriRun);
   pick(cur); bs.forEach(b=>b.onclick=()=>{ set("rzo:model",b.dataset.m); pick(b.dataset.m); });
 }
 try{ navigator.storage&&navigator.storage.persist&&navigator.storage.persist(); }catch(e){}
-if("serviceWorker" in navigator) addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}));
+if("serviceWorker" in navigator){
+  // A new version takes over in the background; reload only while the app is hidden so nothing being typed is lost.
+  const sw=navigator.serviceWorker, had=!!sw.controller; let want=false;
+  const go=()=>{ if(want&&document.hidden) location.reload(); };
+  sw.addEventListener("controllerchange",()=>{ if(had){ want=true; go(); } });
+  addEventListener("load",()=>sw.register("sw.js").then(r=>{ document.addEventListener("visibilitychange",()=>{ if(document.hidden) go(); else r.update().catch(()=>{}); }); }).catch(()=>{}));
+}
 </script>
 </body></html>
