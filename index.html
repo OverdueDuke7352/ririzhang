@@ -182,6 +182,15 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
 .ring .tr{stroke:rgba(255,255,255,.18)}
 .ring .pg{stroke:#fff;stroke-linecap:round;transition:stroke-dashoffset 1s var(--ease),stroke .3s}
 .ring text{fill:#fff;font-family:var(--f-num);font-size:12px;font-weight:600}
+.ring .pa{stroke:#FFD58A;stroke-linecap:round;opacity:0;transition:opacity .5s var(--ease) .7s}
+.ring .pa.on{opacity:1}
+.ring .now{transform-origin:24px 24px;transition:transform 1s var(--ease)}
+.ring .now circle{fill:#fff}
+.ring .now .in{fill:var(--hero1)}
+.pace{display:inline-flex;align-items:center;gap:5px;margin-top:5px;padding:2px 9px 2px 7px;border-radius:999px;font-size:12px;font-weight:600;line-height:18px;background:rgba(255,255,255,.18);color:#fff;font-family:var(--f-num);white-space:nowrap}
+.pace::before{content:"";width:7px;height:7px;border-radius:50%;background:#fff;box-shadow:0 0 0 2px rgba(255,255,255,.35)}
+.pace.ahead{background:#FFD58A;color:#4A3200}
+.pace.ahead::before{background:#4A3200;box-shadow:0 0 0 2px rgba(74,50,0,.25)}
 .hb-t{flex:1;min-width:0;font-size:13px}
 .hb-t b{font-family:var(--f-num);font-size:15px;font-weight:600}
 .hb-t span{opacity:1}
@@ -1146,8 +1155,8 @@ button.p-row{width:100%;text-align:left}
       <div class="pill"><small>結餘</small><b id="hBal">0</b></div>
     </div>
     <div class="h-budget" id="hBudget" hidden>
-      <svg class="ring" viewBox="0 0 48 48"><circle class="tr" cx="24" cy="24" r="20"/><circle class="pg" id="ringPg" cx="24" cy="24" r="20" transform="rotate(-90 24 24)" stroke-dasharray="125.66" stroke-dashoffset="125.66"/><text x="24" y="28" text-anchor="middle" id="ringTx">0%</text></svg>
-      <div class="hb-t"><span>預算 </span><b id="hbB">0</b><br><span id="hbL1">剩下 </span><b id="hbL">0</b></div>
+      <svg class="ring" viewBox="0 0 48 48"><circle class="tr" cx="24" cy="24" r="20"/><circle class="pg" id="ringPg" cx="24" cy="24" r="20" transform="rotate(-90 24 24)" stroke-dasharray="125.66" stroke-dashoffset="125.66"/><circle class="pa" id="ringPa" cx="24" cy="24" r="20" transform="rotate(-90 24 24)" stroke-dasharray="0 125.66" stroke-dashoffset="0"/><g class="now" id="ringNow" hidden><circle cx="24" cy="4" r="3.6"/><circle class="in" cx="24" cy="4" r="1.7"/></g><text x="24" y="28" text-anchor="middle" id="ringTx">0%</text></svg>
+      <div class="hb-t"><span>預算 </span><b id="hbB">0</b><br><span id="hbL1">剩下 </span><b id="hbL">0</b><br><span class="pace" id="hbPace" hidden></span></div>
       <div class="daily" id="daily"><small id="dailyL">今天還能花</small><b id="dailyV">0</b><i class="dbar"><i id="dailyBar"></i></i></div>
     </div>
     <button class="h-trip" id="hTrip" hidden></button>
@@ -1691,6 +1700,15 @@ function renderBudget(exp){
   $("#hbL1").textContent=left>=0?"剩下 ":"超支 ";
   $("#hbL").textContent="NT$"+fmt(Math.abs(left));
   const daysIn=new Date(S.y,S.m,0).getDate(), td=todayStr(), d=$("#daily"), dv=$("#dailyV");
+  // 時間進度：這個月過了幾 %，跟花掉的預算 % 擺在一起看
+  const pa=$("#ringPa"), nowG=$("#ringNow"), pace=$("#hbPace");
+  if(isCurMonth()){
+    const t=new Date().getDate()/daysIn, tp=Math.round(t*100), pp=Math.round(pct*100), ahead=pct-t>.05&&pct<=1;
+    nowG.removeAttribute("hidden"); nowG.style.transform="rotate("+(t*360)+"deg)";
+    pa.setAttribute("stroke-dasharray",ahead?((Math.min(1,pct)-t)*C)+" "+C:"0 "+C); pa.style.strokeDashoffset=-t*C; pa.classList.toggle("on",ahead);
+    pace.hidden=false; pace.textContent="月過 "+tp+"%・花了 "+pp+"%"; pace.classList.toggle("ahead",pct-t>.05);
+    pace.setAttribute("aria-label","這個月過了 "+tp+"%，預算花了 "+pp+"%，"+(pct-t>.05?"花得比時間快":t-pct>.05?"花得比時間慢":"跟時間差不多"));
+  } else { nowG.setAttribute("hidden",""); pa.classList.remove("on"); pace.hidden=true; }
   const past=S.y<now.getFullYear()||(S.y===now.getFullYear()&&S.m<now.getMonth()+1);
   if(past){ d.hidden=true; return; }
   d.hidden=false;
@@ -4090,7 +4108,7 @@ document.addEventListener("keydown",e=>{ if(e.key==="Escape"&&!$("#chat").hidden
 function syncAIEntry(){ const on=!!AI.s; $("#aiBtn").hidden=!on; $("#aiReport").hidden=!on||!S.items.length; $("#aiRec").hidden=!on; }
 
 /* ---------- boot ---------- */
-const APP_VER="1.10.0";
+const APP_VER="1.11.0";
 $("#appVer").textContent="日日帳 v"+APP_VER;
 { const box=$("#accPick"), cur=document.documentElement.dataset.accent||"";
   ACCENTS.forEach(([a,n,c,c2])=>{ const b=el("button"); b.dataset.a=a; b.setAttribute("aria-pressed",a===cur); b.style.setProperty("--c",c); b.style.setProperty("--c2",c2); b.append(el("i"),el("span","",n));
