@@ -34,23 +34,45 @@
     if(navigator.onLine===false) throw {code:"offline"};
     let A; try{ A=await sdk(); }catch(e){ throw {code:"offline"}; }
     const client=new A({apiKey:key,dangerouslyAllowBrowser:true,maxRetries:1});
-    const content=[];
-    for(const im of opts.images||[]){ const p=await prep(im); content.push({type:"image",source:{type:"base64",media_type:p.type,data:p.data}}); }
-    content.push({type:"text",text:typeof input==="string"?input:input.map(m=>m.content).join("\n")});
-    let r;
-    try{
-      r=await client.messages.create({model:model(),max_tokens:16000,output_config:{effort:opts.modelTier==="quick"?"low":"medium"},messages:[{role:"user",content}]},{signal:opts.signal});
-    }catch(e){
-      if(e instanceof A.APIUserAbortError||(opts.signal&&opts.signal.aborted)) throw {code:"cancelled"};
-      if(e instanceof A.AuthenticationError||e instanceof A.PermissionDeniedError) throw {code:"bad_key"};
-      if(e instanceof A.RateLimitError) throw {code:"rate_limited"};
-      if(e instanceof A.APIConnectionError) throw {code:"offline"};
-      if(e instanceof A.BadRequestError&&opts.images) throw {code:"image_rejected"};
-      throw {code:"api_error"};
+    const msgs=(typeof input==="string"?[{role:"user",content:input}]:input).map(m=>({role:m.role==="assistant"?"assistant":"user",content:[{type:"text",text:String(m.content)}]}));
+    const last=msgs[msgs.length-1];
+    for(const im of (opts.images||[]).slice().reverse()){ const p=await prep(im); last.content.unshift({type:"image",source:{type:"base64",media_type:p.type,data:p.data}}); }
+    // page tools run here, in a loop, until the model answers
+    const tools=(opts.tools||[]).map(t=>({name:t.name,description:t.description||"",input_schema:t.inputSchema||{type:"object",properties:{}}}));
+    const req={model:model(),max_tokens:16000,output_config:{effort:opts.modelTier==="quick"?"low":"medium"},messages:msgs};
+    if(tools.length) req.tools=tools;
+    const NL2=String.fromCharCode(10,10); let text="", turns=0;
+    while(true){
+      let m;
+      try{
+        const st=client.messages.stream(req,{signal:opts.signal});
+        if(opts.onText){ let sep=text?NL2:""; st.on("text",d=>{ text+=sep+d; sep=""; try{ opts.onText({text,delta:d}); }catch(_){} }); }
+        m=await st.finalMessage();
+      }catch(e){
+        if(e instanceof A.APIUserAbortError||(opts.signal&&opts.signal.aborted)) throw {code:"cancelled"};
+        if(e instanceof A.AuthenticationError||e instanceof A.PermissionDeniedError) throw {code:"bad_key"};
+        if(e instanceof A.RateLimitError) throw {code:"rate_limited"};
+        if(e instanceof A.APIConnectionError) throw {code:"offline"};
+        if(e instanceof A.BadRequestError&&opts.images) throw {code:"image_rejected"};
+        throw {code:"api_error"};
+      }
+      if(m.stop_reason==="refusal") throw {code:"refused"};
+      if(!opts.onText){ const t=m.content.filter(b=>b.type==="text").map(b=>b.text).join(""); if(t) text+=(text?NL2:"")+t; }
+      const uses=m.content.filter(b=>b.type==="tool_use");
+      if(!uses.length||!tools.length) break;
+      if(m.stop_reason==="max_tokens"||++turns>10) break;
+      msgs.push({role:"assistant",content:m.content});
+      const results=[];
+      for(const u of uses){
+        const t=opts.tools.find(x=>x.name===u.name); let out, bad=false;
+        try{ if(!t) throw new Error("unknown tool"); out=await t.execute(u.input&&typeof u.input==="object"?u.input:{}); }
+        catch(e){ out=String(e&&e.message||e); bad=true; }
+        const r={type:"tool_result",tool_use_id:u.id,content:typeof out==="string"?out:JSON.stringify(out)}; if(bad) r.is_error=true; results.push(r);
+      }
+      msgs.push({role:"user",content:results});
     }
-    if(r.stop_reason==="refusal") throw {code:"refused"};
-    const text=r.content.filter(b=>b.type==="text").map(b=>b.text).join("").trim();
-    if(!text) throw {code:"empty_completion"};
+    text=text.trim();
+    if(!text&&!turns) throw {code:"empty_completion"};
     return text;
   }
   function parse(t){
@@ -253,6 +275,55 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
 .acd-p{padding:2px 16px 18px;opacity:0;transform:translateY(-6px);transition:opacity .25s,transform .4s var(--ease)}
 .acd.open .acd-p{opacity:1;transform:none;transition-delay:.06s}
 .acd-seg{margin-bottom:12px}
+/* AI assistant */
+.chat{position:fixed;left:0;right:0;top:0;height:100%;z-index:40;display:flex;flex-direction:column;background:var(--bg);transform:translateY(102%);transition:transform .45s var(--ease)}
+.chat.on{transform:none}
+.c-top{display:flex;align-items:center;gap:10px;width:100%;max-width:640px;margin:0 auto;padding:calc(10px + env(safe-area-inset-top,0px)) 16px 8px}
+.c-top h2{flex:1;margin:0;font-size:17px;display:flex;align-items:center;justify-content:center;gap:8px}
+.c-top .sbtn:disabled{opacity:.35}
+.c-orb{display:grid;place-items:center;flex:none;width:52px;height:52px;border-radius:50%;color:#fff;background:radial-gradient(circle at 30% 25%,rgba(255,255,255,.5),transparent 55%),linear-gradient(150deg,var(--hero3),var(--hero1))}
+.c-orb.sm{width:38px;height:38px}.c-orb.xs{width:26px;height:26px}
+.c-list{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;width:100%;max-width:640px;margin:0 auto;padding:8px 16px 14px;display:flex;flex-direction:column;gap:14px}
+.c-hello{margin-top:auto;display:grid;justify-items:center;gap:6px;text-align:center;animation:fadeUp .45s var(--ease) both}
+.c-hello b{font-size:17px;margin-top:6px}.c-hello small{color:var(--muted);font-size:13px;max-width:280px}
+.c-sug{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin-top:8px}
+.c-sug button{padding:9px 14px;border-radius:16px;background:var(--surface);box-shadow:var(--shadow);font-size:14px;animation:pop .4s var(--spring) both}
+.c-sug button:nth-child(2){animation-delay:.05s}.c-sug button:nth-child(3){animation-delay:.1s}.c-sug button:nth-child(4){animation-delay:.15s}.c-sug button:nth-child(5){animation-delay:.2s}
+.c-m{animation:fadeUp .35s var(--ease) both}
+.c-m.u{align-self:flex-end;max-width:84%;background:var(--accent);color:#fff;padding:10px 14px;border-radius:20px 20px 6px 20px;white-space:pre-wrap;word-break:break-word;font-size:15px}
+.c-m.u img{display:block;max-width:180px;max-height:220px;border-radius:12px;margin-bottom:6px}
+.c-m.a{align-self:stretch}
+.c-txt{font-size:15px;line-height:1.7;word-break:break-word}
+.c-txt p{margin:0 0 8px}.c-txt ul{margin:0 0 8px;padding-left:1.25em}.c-txt li{margin:3px 0}.c-txt>:last-child{margin-bottom:0}
+.c-txt .c-err{color:var(--spend)}
+.c-dots i{background:var(--muted)}
+.c-cards:empty{display:none}.c-cards{margin-bottom:12px}
+.c-card+.c-card{margin-top:10px}.c-card{margin-top:0;background:var(--surface);border-radius:18px;padding:12px 14px;box-shadow:var(--shadow);animation:fadeUp .4s var(--ease) both}
+.c-card h5{margin:0 0 6px;font-size:13px;font-weight:600;color:var(--muted)}
+.c-chart svg{display:block;width:100%;height:auto;overflow:visible}
+.c-row{display:flex;align-items:center;gap:10px;padding:9px 0}
+.c-row+.c-row{border-top:1px solid var(--line)}
+.c-row .ic{width:34px;height:34px;border-radius:10px;flex:none}
+.c-row .t{flex:1;min-width:0}.c-row .t b{display:block;font-size:14px}.c-row .t small{display:block;color:var(--muted);font-size:12px}
+.c-row .a{font-family:var(--f-num);font-weight:600;white-space:nowrap}.c-row .a.inc{color:var(--accent)}
+.c-row .mini{flex:none}
+.c-ok{flex:none;font-size:13px;font-weight:600;color:var(--accent)}
+.c-act{display:flex;gap:8px;margin-top:10px}.c-act .btn{flex:1;height:42px}
+.c-done{margin-top:10px;font-size:14px;font-weight:600;color:var(--accent)}.c-done.no{color:var(--muted)}
+.c-thumb{position:relative;width:100%;max-width:640px;margin:0 auto;padding:0 16px}
+.c-thumb img{height:64px;border-radius:12px;display:block}
+.c-thumb .ai-x{position:absolute;left:72px;top:-6px}
+.c-in{display:flex;align-items:flex-end;gap:8px;width:100%;max-width:640px;margin:0 auto;padding:8px 12px calc(10px + env(safe-area-inset-bottom,0px))}
+.c-in textarea{flex:1;min-width:0;resize:none;border:0;border-radius:22px;background:var(--surface);color:var(--ink);box-shadow:var(--shadow),inset 0 0 0 1px var(--line);padding:11px 16px;font:inherit;font-size:16px;line-height:1.4;max-height:140px}
+.c-in textarea:focus{outline:none;box-shadow:var(--shadow),inset 0 0 0 2px var(--accent)}
+.c-in button{flex:none;width:44px;height:44px;border-radius:50%;display:grid;place-items:center;transition:transform .2s var(--spring),opacity .2s}
+.c-in button:active{transform:scale(.88)}
+#cSend{background:var(--accent);color:#fff}#cSend:disabled{opacity:.35}
+#cPic{background:var(--surface);color:var(--muted);box-shadow:var(--shadow)}
+.ai-btn{color:var(--accent)}
+.ai-rep{display:flex;align-items:center;gap:12px;width:100%;margin-top:14px;padding:12px 14px;border-radius:20px;background:var(--surface);box-shadow:var(--shadow);text-align:left;animation:fadeUp .45s var(--ease) both}
+.ai-rep .t{flex:1}.ai-rep b{display:block;font-size:15px}.ai-rep small{display:block;color:var(--muted);font-size:12px}.ai-rep .chev{color:var(--muted)}
+.ai-find{display:flex;align-items:center;justify-content:center;gap:8px;margin-top:12px;color:var(--accent)}
 /* stats: tabs over one panel */
 .ptabs{position:relative;display:grid;grid-template-columns:repeat(4,1fr);margin:20px 0 6px;padding:4px;border-radius:16px;background:var(--soft);box-shadow:inset 0 0 0 1px var(--line)}
 .ptabs .pl{position:absolute;top:4px;bottom:4px;left:4px;width:calc((100% - 8px) / 4);border-radius:12px;background:var(--surface);box-shadow:0 1px 3px rgba(0,0,0,.12),0 4px 10px -6px rgba(0,0,0,.2);transition:transform .45s var(--spring)}
@@ -1028,6 +1099,7 @@ button.p-row{width:100%;text-align:left}
       日日帳
     </div>
     <div class="top-r">
+    <button class="sbtn ai-btn" id="aiBtn" aria-label="AI 助理" hidden><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5l2 5.5 5.5 2-5.5 2-2 5.5-2-5.5-5.5-2 5.5-2Z"/></svg></button>
     <button class="sbtn" id="sBtn" aria-label="搜尋" aria-pressed="false"><svg width="18" height="18" viewBox="0 0 20 20" fill="none" aria-hidden="true"><circle cx="9" cy="9" r="6" stroke="currentColor" stroke-width="2"/><path d="m14 14 4 4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
     <div class="month">
       <button id="prevM" aria-label="上個月"><svg width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M10 3 5 8l5 5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
@@ -1088,6 +1160,7 @@ button.p-row{width:100%;text-align:left}
     </main>
     <main id="view-stats" class="stage" hidden>
       <div id="recapS"></div>
+      <button class="ai-rep" id="aiReport" hidden><span class="c-orb sm"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5l2 5.5 5.5 2-5.5 2-2 5.5-2-5.5-5.5-2 5.5-2Z"/></svg></span><span class="t"><b>AI 月報</b><small>整理這個月的重點，給下個月的建議</small></span><svg class="chev" width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="m6 3 5 5-5 5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
       <div id="insights"></div>
       <div class="ptabs" id="stTabs" role="tablist" aria-label="統計"><span class="pl" aria-hidden="true"></span><button role="tab" data-p="cat" aria-selected="true">分類</button><button role="tab" data-p="day" aria-selected="false">每日</button><button role="tab" data-p="kpi" aria-selected="false">概況</button><button role="tab" data-p="acct" aria-selected="false">付款</button></div>
       <div class="spn" data-p="cat" role="tabpanel"><div class="spn-h"><b>分類排行</b><span class="seg" id="statSeg"><button data-t="exp" aria-pressed="true">支出</button><button data-t="inc" aria-pressed="false">收入</button></span></div><div class="card" id="donutCard"></div></div>
@@ -1101,7 +1174,7 @@ button.p-row{width:100%;text-align:left}
         <section class="acd" data-k="budget"><button class="acd-h" aria-expanded="false"><i data-ic="wallet" data-c="4"></i><b>每月預算</b><em id="sumBudget"></em><svg class="chev" width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="m6 3 5 5-5 5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button><div class="acd-b"><div class="acd-in"><div class="acd-p"><label class="lbl" for="budgetIn">NT$</label>
         <div class="row"><input id="budgetIn" class="input n" type="number" inputmode="numeric" min="0" step="100" placeholder="20000"><button class="btn" id="saveBudget">儲存</button></div></div></div></div></section>
         <section class="acd" data-k="cb"><button class="acd-h" aria-expanded="false"><i data-ic="chart" data-c="2"></i><b>分類預算</b><em id="sumCb"></em><svg class="chev" width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="m6 3 5 5-5 5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button><div class="acd-b"><div class="acd-in"><div class="acd-p"><div class="cb-card" id="cbCard"></div></div></div></div></section>
-        <section class="acd" data-k="rec" id="recWrap" hidden><button class="acd-h" aria-expanded="false"><i data-ic="repeat" data-c="6"></i><b>固定收支</b><em id="sumRec"></em><svg class="chev" width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="m6 3 5 5-5 5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button><div class="acd-b"><div class="acd-in"><div class="acd-p"><div id="recCard"></div></div></div></div></section>
+        <section class="acd" data-k="rec" id="recWrap" hidden><button class="acd-h" aria-expanded="false"><i data-ic="repeat" data-c="6"></i><b>固定收支</b><em id="sumRec"></em><svg class="chev" width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="m6 3 5 5-5 5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button><div class="acd-b"><div class="acd-in"><div class="acd-p"><div id="recCard"></div><button class="btn wide ghost ai-find" id="aiRec" hidden><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5l2 5.5 5.5 2-5.5 2-2 5.5-2-5.5-5.5-2 5.5-2Z"/></svg>讓 AI 從帳裡找出固定收支</button></div></div></div></section>
         <section class="acd" data-k="cats"><button class="acd-h" aria-expanded="false"><i data-ic="tag" data-c="0"></i><b>分類</b><em id="sumCats"></em><svg class="chev" width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="m6 3 5 5-5 5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button><div class="acd-b"><div class="acd-in"><div class="acd-p"><div class="acd-seg"><span class="seg" id="catSeg"><button data-t="exp" aria-pressed="true">支出</button><button data-t="inc" aria-pressed="false">收入</button></span></div><div class="chips" id="chips" style="margin-top:0"></div>
         <div class="picker" id="picker"></div>
         <div class="row"><input id="newCat" class="input" maxlength="6" placeholder="分類名稱" aria-label="分類名稱"><button class="btn ghost" id="addCat">新增</button></div></div></div></div></section>
@@ -1212,6 +1285,14 @@ button.p-row{width:100%;text-align:left}
   <button class="st-x" id="stX" aria-label="關閉"><svg width="16" height="16" viewBox="0 0 20 20" fill="none"><path d="m5 5 10 10M15 5 5 15" stroke="#fff" stroke-width="2.2" stroke-linecap="round"/></svg></button>
 </div>
 
+<section class="chat" id="chat" role="dialog" aria-modal="true" aria-label="AI 助理" hidden>
+  <div class="c-top"><button class="sbtn" id="cClose" aria-label="關閉"><svg width="18" height="18" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="m3 6 5 5 5-5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+    <h2><span class="c-orb xs"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5l2 5.5 5.5 2-5.5 2-2 5.5-2-5.5-5.5-2 5.5-2Z"/></svg></span>AI 助理</h2>
+    <button class="sbtn" id="cNew" aria-label="新對話"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h8M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></button></div>
+  <div class="c-list" id="cList"></div>
+  <div class="c-thumb" id="cThumb" hidden></div>
+  <div class="c-in"><button type="button" id="cPic" aria-label="附上照片" hidden><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="15" rx="3"/><circle cx="9" cy="10" r="1.8"/><path d="m20.5 16-5-5-8.5 8.5"/></svg></button><textarea id="cIn" rows="1" maxlength="500" placeholder="問問看，或說要記什麼" enterkeyhint="send" aria-label="訊息"></textarea><button type="button" id="cSend" aria-label="送出"></button><input type="file" id="cFile" accept="image/*" hidden></div>
+</section>
 <script>
 (() => {
 "use strict";
@@ -1564,6 +1645,7 @@ function render(){
   if(S.view==="cal") renderCal();
   if(S.view==="stats") renderStats();
   if(S.view==="set") renderSettings();
+  syncAIEntry();
   S.anim=false;
 }
 function renderBudget(exp){
@@ -1852,7 +1934,7 @@ function setSums(){
 function renderSettings(){
   renderTools(); renderCbCard(); setSums();
   const bi=$("#budgetIn"); if(document.activeElement!==bi) bi.value=S.settings.budget||"";
-  const rules=S.settings.rec||[], rc=$("#recCard"); $("#recWrap").hidden=!rules.length; rc.replaceChildren();
+  const rules=S.settings.rec||[], rc=$("#recCard"); $("#recWrap").hidden=!rules.length&&!AI.s; rc.replaceChildren();
   rules.forEach((r,i)=>{
     const row=el("div","acct"); row.style.animation="fadeUp .4s var(--ease) both "+(i*50)+"ms";
     const t=el("span"); t.append(el("div","",r.note||r.cat)); const sub=el("small","","每月 "+r.day+" 日 · "+(r.acct||"現金")); sub.style.cssText="color:var(--muted);font-size:12px"; t.append(sub);
@@ -1888,7 +1970,7 @@ async function initAI(){
   if(!s) return;
   AI.s=s;
   try{ const l=await s.limits(); if(l&&l.images){ AI.img=true; if(l.images.mediaTypes&&l.images.mediaTypes.length) { $("#camIn").accept=l.images.mediaTypes.join(","); $("#picIn").accept=l.images.mediaTypes.join(","); } } }catch(e){}
-  $("#magic").hidden=false; syncMagic();
+  $("#magic").hidden=false; syncMagic(); syncAIEntry(); if(S.view==="set") renderSettings();
 }
 function syncMagic(){
   const has=$("#aiIn").value.trim().length>0, go=$("#aiGo"), cam=$("#camBtn");
@@ -2650,6 +2732,7 @@ async function importFile(f){
       const keys=Object.keys(await Store.allMonths()).concat("owe");
       S.settings={budget:0,cats:JSON.parse(JSON.stringify(DEFAULT_CATS)),rec:[],since:null,cb:{},trips:[],inst:[]};
       await Store.saveSettings(S.settings);
+      CH.msgs=[]; try{ localStorage.removeItem("ririzhang:chat"); }catch(e){}
       await Store.wipe(keys);
       recDone.clear(); AI.pending=[]; ZS.old=null; ZS.mode=false; ZS.open=false;
       try{ Object.keys(localStorage).filter(k=>k.startsWith("ririzhang:recap:")||k==="ririzhang:lastAcct").forEach(k=>localStorage.removeItem(k)); }catch(e){}
@@ -3661,8 +3744,244 @@ async function siriRun(){
   }finally{ siriBusy=false; }
 }
 
+/* ---------- AI assistant ---------- */
+const CH={msgs:[],busy:false,ctl:null,img:null};
+try{ const v=JSON.parse(localStorage.getItem("ririzhang:chat")||"[]"); if(Array.isArray(v)) CH.msgs=v.filter(m=>m&&(m.role==="user"||m.role==="assistant")&&typeof m.content==="string").slice(-30); }catch(e){}
+const saveChat=()=>{ try{ localStorage.setItem("ririzhang:chat",JSON.stringify(CH.msgs.slice(-30))); }catch(e){} };
+const okDate=s=>typeof s==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(s)?s:null;
+const mdShort=d=>(+d.slice(5,7))+"/"+(+d.slice(8,10));
+function weekOf(d){ const x=new Date(d+"T00:00:00"); x.setDate(x.getDate()-((x.getDay()+6)%7)); return dstr(x); }
+async function chatItems(){
+  let all; try{ all=Object.values(await Store.allMonths()).flatMap(itemsOf); }catch(e){ all=knownItems(); }
+  const k=mkey(S.y,S.m); return all.filter(i=>keyOf(i.date)!==k).concat(S.items);
+}
+function chatPre(){
+  const d=new Date(), names=t=>(S.settings.cats[t]||[]).map(c=>c[0]).join("、"), B=S.settings.budget||0;
+  const cb=Object.entries(S.settings.cb||{}).map(([c,v])=>c+" "+fmt(v)).join("、");
+  const rec=(S.settings.rec||[]).map(r=>(r.note||r.cat)+"（"+(r.type==="inc"?"收入":"支出")+"，"+r.cat+"）"+fmt(r.amount)+" 每月 "+r.day+" 日").join("、");
+  return "你是「日日帳」App 裡的記帳助理。用繁體中文（台灣用語）回答，口氣像朋友，簡潔直接。\n"+
+    "今天是 "+todayStr()+"（星期"+WEEK[d.getDay()]+"）。"+(S.settings.since?"帳本從 "+S.settings.since+" 開始有紀錄。":"")+"金額都是新台幣。\n"+
+    "支出分類："+names("exp")+"\n收入分類："+names("inc")+"\n支付方式："+ACCTS.map(a=>a[0]).join("、")+"\n"+
+    "每月預算："+(B?"NT$"+fmt(B):"未設定")+"\n分類預算："+(cb||"未設定")+"\n固定收支（App 每月自動記）："+(rec||"沒有")+"\n\n"+
+    "工具：\n"+
+    "- query_ledger：查帳。任何和金額、次數、日期有關的回答都要先查，不可以猜或編。\n"+
+    "- show_chart：在回答裡畫一張圖。比較分類或看趨勢時用，一次回答最多兩張。\n"+
+    "- propose_entries：使用者想記帳時用（包括附上的收據照片）。不會直接存，使用者要在卡片上確認。\n"+
+    "- propose_recurring：提出要加進固定收支的項目，使用者會逐項確認，從下個月開始自動記。\n"+
+    "- propose_budget：提出預算建議，使用者確認後才套用。\n\n"+
+    "寫月報時：查該月和前一個月（分類、每日），內容依序是一句總結、三個有數字的重點觀察、兩到三個下個月做得到的具體建議，再畫一張分類圖。\n"+
+    "找固定支出時：查最近六個月，用 group_by note 和 month 找出幾乎每個月都出現、金額接近的支出或收入（訂閱、月租、房租、保險、薪水），排除已經在固定收支裡的，用 propose_recurring 提出，day 用最常出現的那天。\n"+
+    "格式：只用粗體和條列，不要用表格、標題或程式碼區塊；金額加千分位。卡片上已經列出的內容不用在文字裡重複。";
+}
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+function chartSVG(kind,labels,values){
+  const n=values.length, mx=Math.max(1,...values.map(v=>Math.abs(v)));
+  if(kind==="donut"){
+    const tot=values.reduce((a,b)=>a+Math.max(0,b),0)||1; let a0=-Math.PI/2, s='<svg viewBox="0 0 320 '+(150+Math.ceil(n/2)*22)+'" role="img">';
+    values.forEach((v,i)=>{ const a1=a0+Math.max(0,v)/tot*Math.PI*2, big=a1-a0>Math.PI?1:0, r=56, cx=160, cy=72;
+      if(v>0) s+=n===1?'<circle cx="'+cx+'" cy="'+cy+'" r="'+r+'" fill="none" stroke="'+PALETTE[i%12]+'" stroke-width="22"/>':'<path d="M'+(cx+r*Math.cos(a0))+' '+(cy+r*Math.sin(a0))+'A'+r+' '+r+' 0 '+big+' 1 '+(cx+r*Math.cos(a1))+' '+(cy+r*Math.sin(a1))+'" fill="none" stroke="'+PALETTE[i%12]+'" stroke-width="22"/>'; a0=a1; });
+    labels.forEach((l,i)=>{ const x=i%2?168:8, y=158+Math.floor(i/2)*22; s+='<circle cx="'+(x+6)+'" cy="'+(y-4)+'" r="5" fill="'+PALETTE[i%12]+'"/><text x="'+(x+16)+'" y="'+y+'" font-size="12" fill="var(--ink)">'+esc(String(l).slice(0,8))+' <tspan fill="var(--muted)">'+fmt(values[i])+'</tspan></text>'; });
+    return s+'</svg>';
+  }
+  const W=320,H=170,pl=6,pb=22,pt=18,bw=(W-pl*2)/n;
+  let s='<svg viewBox="0 0 '+W+' '+H+'" role="img"><line x1="0" x2="'+W+'" y1="'+(H-pb)+'" y2="'+(H-pb)+'" stroke="var(--line)"/>';
+  const y=v=>H-pb-Math.max(0,v)/mx*(H-pb-pt), step=Math.ceil(n/8);
+  if(kind==="line"){ const pts=values.map((v,i)=>(pl+bw*i+bw/2)+","+y(v)).join(" ");
+    s+='<polyline points="'+pts+'" fill="none" stroke="var(--accent)" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>';
+    values.forEach((v,i)=>{ s+='<circle cx="'+(pl+bw*i+bw/2)+'" cy="'+y(v)+'" r="3" fill="var(--accent)"/>'; }); }
+  else values.forEach((v,i)=>{ const h=H-pb-y(v); s+='<rect x="'+(pl+bw*i+bw*.18)+'" y="'+y(v)+'" width="'+(bw*.64)+'" height="'+Math.max(1,h)+'" rx="'+Math.min(5,bw*.2)+'" fill="'+(i===n-1&&n>3?"var(--gold)":"var(--accent)")+'"/>';
+    if(n<=8) s+='<text x="'+(pl+bw*i+bw/2)+'" y="'+(y(v)-5)+'" font-size="10" text-anchor="middle" fill="var(--muted)">'+fmt(v)+'</text>'; });
+  labels.forEach((l,i)=>{ if(i%step) return; s+='<text x="'+(pl+bw*i+bw/2)+'" y="'+(H-6)+'" font-size="10" text-anchor="middle" fill="var(--muted)">'+esc(String(l).slice(0,5))+'</text>'; });
+  return s+'</svg>';
+}
+// a small, safe markdown subset: paragraphs, bullets, **bold**
+function mdNode(text){
+  const f=document.createDocumentFragment(); let ul=null;
+  const inline=(p,s)=>{ s.split(/(\*\*[^*]+\*\*)/).forEach(x=>{ if(/^\*\*[^*]+\*\*$/.test(x)) p.append(el("b","",x.slice(2,-2))); else if(x) p.append(x.replace(/^#+\s*/,"")); }); return p; };
+  String(text||"").split("\n").forEach(line=>{
+    const t=line.trim(); if(!t){ ul=null; return; }
+    const m=t.match(/^(?:[-•*]|\d+[.)])\s+(.*)$/);
+    if(m){ if(!ul){ ul=el("ul"); f.append(ul); } ul.append(inline(el("li"),m[1])); return; }
+    ul=null; f.append(inline(el("p"),t));
+  });
+  return f;
+}
+function chatBubble(){
+  const m=el("div","c-m a"), txt=el("div","c-txt"), cards=el("div","c-cards"), dots=el("span","v-dots c-dots");
+  for(let i=0;i<3;i++){ const x=el("i"); x.style.setProperty("--d",i); dots.append(x); }
+  txt.append(dots); m.append(cards,txt); $("#cList").append(m); chatScroll();
+  let last="";
+  return { el:m, cards,
+    set(t){ t=t||""; if(t===last) return; last=t; txt.replaceChildren(mdNode(t)); if(CH.busy&&!t) txt.append(dots); chatScroll(true); },
+    end(){ if(!last) txt.replaceChildren(); },
+    err(msg){ txt.replaceChildren(el("p","c-err",msg)); } };
+}
+let chatStick=true;
+function chatScroll(soft){ const l=$("#cList"); if(soft&&!chatStick) return; requestAnimationFrame(()=>{ l.scrollTop=l.scrollHeight; }); }
+function cardDone(c,msg,ok){ const a=c.querySelector(".c-act"); const d=el("div","c-done"+(ok?"":" no"),msg); if(a) a.replaceWith(d); else c.append(d); }
+function chatTools(bub){
+  const expNames=()=>(S.settings.cats.exp||[]).map(c=>c[0]);
+  return [
+    { name:"query_ledger",
+      description:"查詢帳本紀錄。回傳期間內的筆數、總支出、總收入；group_by 為 none 時回傳明細（最多 limit 筆，新到舊），否則回傳分組加總。",
+      inputSchema:{type:"object",properties:{
+        from:{type:"string",description:"開始日期 YYYY-MM-DD（含）"}, to:{type:"string",description:"結束日期 YYYY-MM-DD（含）"},
+        type:{type:"string",enum:["all","exp","inc"]}, cat:{type:"string",description:"只看這個分類"}, keyword:{type:"string",description:"備註或分類包含的文字"},
+        group_by:{type:"string",enum:["none","cat","month","week","day","acct","note"]}, limit:{type:"integer"}},required:["from","to"]},
+      async execute(q){
+        const from=okDate(q.from)||"0000-01-01", to=okDate(q.to)||"9999-12-31";
+        let L=(await chatItems()).filter(i=>i.date>=from&&i.date<=to);
+        if(q.type==="exp"||q.type==="inc") L=L.filter(i=>(i.type==="inc"?"inc":"exp")===q.type);
+        if(q.cat) L=L.filter(i=>i.cat===q.cat);
+        if(q.keyword){ const k=String(q.keyword).toLowerCase(); L=L.filter(i=>(i.note||"").toLowerCase().includes(k)||String(i.cat).includes(k)); }
+        const out={from,to,count:L.length,total_exp:sum(L.filter(i=>i.type!=="inc")),total_inc:sum(L.filter(i=>i.type==="inc"))};
+        const g=q.group_by||"none", key={cat:i=>i.cat,month:i=>i.date.slice(0,7),week:i=>weekOf(i.date),day:i=>i.date,acct:i=>i.acct||"現金",note:i=>i.note||i.cat}[g];
+        if(key){ const m={}; L.forEach(i=>{ const k=key(i), r=m[k]||(m[k]={key:k,exp:0,inc:0,count:0}); r[i.type==="inc"?"inc":"exp"]+=i.amount; r.count++; });
+          const byTime=g==="month"||g==="week"||g==="day"; out.groups=Object.values(m).sort(byTime?(a,b)=>a.key<b.key?-1:1:(a,b)=>b.exp+b.inc-a.exp-a.inc).slice(0,200); }
+        else { const lim=Math.min(400,Math.max(1,Math.round(+q.limit||150)));
+          out.items=L.slice().sort((a,b)=>a.date<b.date?1:a.date>b.date?-1:0).slice(0,lim).map(i=>{ const o={date:i.date,type:i.type==="inc"?"inc":"exp",cat:i.cat,amount:i.amount,note:i.note||"",acct:i.acct||"現金"}; if(i.rid) o.recurring=true; if(i.inst) o.installment=true; return o; });
+          if(L.length>lim) out.truncated=true; }
+        return out;
+      } },
+    { name:"show_chart",
+      description:"在回答裡畫一張圖。kind：bar 長條（比較）、line 折線（趨勢）、donut 圓環（占比）。labels 和 values 一一對應，最多 31 個。",
+      inputSchema:{type:"object",properties:{title:{type:"string"},kind:{type:"string",enum:["bar","line","donut"]},labels:{type:"array",items:{type:"string"}},values:{type:"array",items:{type:"number"}}},required:["kind","labels","values"]},
+      execute(q){
+        const labels=(Array.isArray(q.labels)?q.labels:[]).slice(0,31).map(String), values=(Array.isArray(q.values)?q.values:[]).slice(0,labels.length).map(v=>+v||0);
+        if(!values.length) throw new Error("labels 和 values 不能是空的");
+        const c=el("div","c-card c-chart"); if(q.title) c.append(el("h5","",String(q.title).slice(0,40)));
+        c.insertAdjacentHTML("beforeend",chartSVG(["bar","line","donut"].includes(q.kind)?q.kind:"bar",labels,values)); bub.cards.append(c); chatScroll(true);
+        return "圖已顯示";
+      } },
+    { name:"propose_entries",
+      description:"把要記的帳列成卡片，讓使用者確認後才存。",
+      inputSchema:{type:"object",properties:{entries:{type:"array",items:{type:"object",properties:{type:{type:"string",enum:["exp","inc"]},cat:{type:"string"},amount:{type:"number"},note:{type:"string"},acct:{type:"string"},date:{type:"string"}},required:["type","cat","amount"]}}},required:["entries"]},
+      execute(q){
+        const list=cleanAI(q.entries); if(!list.length) throw new Error("沒有有效的紀錄");
+        const c=el("div","c-card"); c.append(el("h5","","要記下這 "+list.length+" 筆嗎？"));
+        list.forEach(p=>{ const r=el("div","c-row"), t=el("div","t"); t.append(el("b","",p.note||p.cat),el("small","",[p.note?p.cat:null,p.acct,mdShort(p.date)].filter(Boolean).join(" · ")));
+          r.append(catIcon(p.type,p.cat),t,el("span","a"+(p.type==="inc"?" inc":""),(p.type==="inc"?"+":"−")+fmt(p.amount))); c.append(r); });
+        const act=el("div","c-act"), no=el("button","btn ghost","不要"), ok=el("button","btn","全部記下");
+        no.onclick=()=>cardDone(c,"已略過",false);
+        ok.onclick=()=>{ const t=Date.now(); list.forEach((p,i)=>commitDraft(p,t+i)); try{ localStorage.setItem("ririzhang:lastAcct",list[list.length-1].acct); }catch(e){} render(); cardDone(c,"已記下 "+list.length+" 筆",true); toast("已記下 "+list.length+" 筆"); };
+        act.append(no,ok); c.append(act); bub.cards.append(c); chatScroll(true);
+        return "卡片已顯示 "+list.length+" 筆，使用者還沒確認";
+      } },
+    { name:"propose_recurring",
+      description:"提出要加進固定收支（每月自動記帳）的項目，使用者逐項確認，從下個月開始生效。",
+      inputSchema:{type:"object",properties:{rules:{type:"array",items:{type:"object",properties:{type:{type:"string",enum:["exp","inc"]},cat:{type:"string"},amount:{type:"number"},day:{type:"integer"},note:{type:"string"},acct:{type:"string"},reason:{type:"string",description:"為什麼判斷是固定的，一句話"}},required:["type","cat","amount","day"]}}},required:["rules"]},
+      execute(q){
+        const have=new Set((S.settings.rec||[]).map(r=>r.type+"|"+r.cat+"|"+(r.note||"")));
+        const rules=(Array.isArray(q.rules)?q.rules:[]).slice(0,12).map(o=>{ if(!o) return null; const type=o.type==="inc"?"inc":"exp", names=(S.settings.cats[type]||[]).map(c=>c[0]);
+          const amount=Math.round(Math.abs(+o.amount||0)), day=Math.round(+o.day||0); if(!amount||amount>99999999||day<1||day>31) return null;
+          const r={type,cat:names.includes(o.cat)?o.cat:(names.includes("其他")?"其他":names[0]),amount,day,note:String(o.note||"").trim().slice(0,20),acct:ACCTS.some(a=>a[0]===o.acct)?o.acct:"現金",why:String(o.reason||"").slice(0,60)};
+          return have.has(r.type+"|"+r.cat+"|"+r.note)?null:r; }).filter(Boolean);
+        if(!rules.length) throw new Error("沒有新的固定收支（可能都已經設定過了）");
+        const [ny,nm]=now.getMonth()===11?[now.getFullYear()+1,1]:[now.getFullYear(),now.getMonth()+2];
+        const add=r=>{ S.settings.rec=(S.settings.rec||[]).concat({id:uid().slice(-7),from:mkey(ny,nm),type:r.type,cat:r.cat,amount:r.amount,acct:r.acct,note:r.note,day:r.day}); saveSettings(); };
+        const c=el("div","c-card"); c.append(el("h5","","加進固定收支？從 "+nm+" 月開始每月自動記"));
+        const left=new Set(rules);
+        const fin=()=>{ if(!left.size) cardDone(c,"✓ 都處理好了",true); };
+        rules.forEach(r=>{ const row=el("div","c-row"), t=el("div","t"); t.append(el("b","",(r.note||r.cat)+" "),el("small","","每月 "+r.day+" 日 · "+r.acct+(r.why?" · "+r.why:"")));
+          const b=el("button","mini on","加入"); b.onclick=()=>{ add(r); left.delete(r); b.replaceWith(el("span","c-ok","已加入")); fin(); };
+          row.append(catIcon(r.type,r.cat),t,el("span","a"+(r.type==="inc"?" inc":""),(r.type==="inc"?"+":"−")+fmt(r.amount)),b); c.append(row); });
+        if(rules.length>1){ const act=el("div","c-act"), all=el("button","btn","全部加入"); all.onclick=()=>{ [...left].forEach(add); left.clear(); c.querySelectorAll(".c-row .mini").forEach(b=>b.replaceWith(el("span","c-ok","已加入"))); cardDone(c,"✓ 已加入 "+rules.length+" 項",true); }; act.append(all); c.append(act); }
+        bub.cards.append(c); chatScroll(true);
+        return "卡片已顯示 "+rules.length+" 項，使用者還沒確認";
+      } },
+    { name:"propose_budget",
+      description:"提出預算建議：total 是每月總預算，by_cat 是各支出分類的預算。使用者確認後才套用。",
+      inputSchema:{type:"object",properties:{total:{type:"integer"},by_cat:{type:"array",items:{type:"object",properties:{cat:{type:"string"},amount:{type:"integer"}},required:["cat","amount"]}}}},
+      execute(q){
+        const names=expNames(), tot=Math.round(+q.total||0), cats=(Array.isArray(q.by_cat)?q.by_cat:[]).filter(x=>x&&names.includes(x.cat)&&+x.amount>0).map(x=>({cat:x.cat,amount:Math.round(+x.amount)})).slice(0,20);
+        if(!(tot>0)&&!cats.length) throw new Error("沒有有效的預算");
+        const c=el("div","c-card"); c.append(el("h5","","套用這份預算？"));
+        if(tot>0){ const r=el("div","c-row"), t=el("div","t"); t.append(el("b","","每月總預算"),el("small","","目前 "+(S.settings.budget?"NT$"+fmt(S.settings.budget):"未設定"))); r.append(icon("wallet",PALETTE[4]),t,el("span","a","NT$"+fmt(tot))); c.append(r); }
+        cats.forEach(x=>{ const r=el("div","c-row"), t=el("div","t"), cur=(S.settings.cb||{})[x.cat]; t.append(el("b","",x.cat),el("small","","目前 "+(cur?"NT$"+fmt(cur):"未設定"))); r.append(catIcon("exp",x.cat),t,el("span","a","NT$"+fmt(x.amount))); c.append(r); });
+        const act=el("div","c-act"), no=el("button","btn ghost","不要"), ok=el("button","btn","套用");
+        no.onclick=()=>cardDone(c,"已略過",false);
+        ok.onclick=()=>{ if(tot>0) S.settings.budget=tot; if(cats.length){ const cb=Object.assign({},S.settings.cb||{}); cats.forEach(x=>cb[x.cat]=x.amount); S.settings.cb=cb; } saveSettings(); cardDone(c,"✓ 已套用",true); toast("預算已更新"); };
+        act.append(no,ok); c.append(act); bub.cards.append(c); chatScroll(true);
+        return "卡片已顯示，使用者還沒確認";
+      } }
+  ];
+}
+function chatUser(text,img){
+  const m=el("div","c-m u");
+  if(img){ const im=new Image(); im.alt=""; im.src=URL.createObjectURL(img); im.onload=()=>URL.revokeObjectURL(im.src); m.append(im); }
+  if(text) m.append(text);
+  $("#cList").append(m); chatScroll();
+}
+const CH_SUG=["這個月花最多在哪？","寫一份這個月的月報","幫我找出固定支出","跟上個月比，哪裡多花了？","幫我訂下個月的預算"];
+function chatDraw(){
+  const L=$("#cList"); L.replaceChildren();
+  if(!CH.msgs.length){
+    const h=el("div","c-hello"); const ic=el("span","c-orb"); ic.innerHTML=svgI("spark",26); h.append(ic,el("b","","想知道什麼都可以問"),el("small","","查帳、月報、找固定支出、訂預算，或直接說「午餐 120」記帳"));
+    const sg=el("div","c-sug"); CH_SUG.forEach(s=>{ const b=el("button","",s); b.onclick=()=>chatSend(s); sg.append(b); });
+    L.append(h,sg); return;
+  }
+  CH.msgs.forEach(m=>{ if(m.role==="user") chatUser(m.content); else { const b=chatBubble(); b.set(m.content); b.end(); } });
+}
+function chatSync(){
+  const busy=CH.busy, t=$("#cIn"), s=$("#cSend");
+  s.innerHTML=busy?STOP_SVG:SEND_SVG; s.setAttribute("aria-label",busy?"停止":"送出");
+  s.disabled=!busy&&!t.value.trim()&&!CH.img; $("#cPic").hidden=!AI.img||busy;
+  $("#cNew").disabled=busy||!CH.msgs.length; $("#chat").classList.toggle("busy",busy);
+  const th=$("#cThumb"); th.hidden=!CH.img;
+}
+async function chatSend(text,img){
+  text=String(text||"").trim(); img=img||CH.img;
+  if((!text&&!img)||CH.busy||!AI.s) return;
+  if(!CH.msgs.length) $("#cList").replaceChildren();
+  CH.img=null; $("#cIn").value=""; chatGrow();
+  chatUser(text,img); chatStick=true;
+  CH.msgs.push({role:"user",content:text||"（附上一張照片）"});
+  const bub=chatBubble();
+  CH.busy=true; CH.ctl=new AbortController(); chatSync();
+  let hist=CH.msgs.slice(-12); while(hist.length&&hist[0].role!=="user") hist=hist.slice(1);
+  const input=hist.map((m,i)=>({role:m.role,content:i===0?chatPre()+"\n\n——\n\n"+m.content:m.content}));
+  const opts={signal:CH.ctl.signal,modelTier:"default",tools:chatTools(bub),onText:({text})=>bub.set(text),cache:false};
+  if(img) opts.images=[img];
+  try{
+    const r=await AI.s(input,opts); const out=(r&&r.text||"").trim();
+    bub.set(out); bub.end();
+    CH.msgs.push({role:"assistant",content:out||(bub.cards.childElementCount?"（已列在卡片上）":"好的。")});
+  }catch(e){
+    const c=e&&e.code;
+    bub.err(c==="cancelled"?"已停止":c==="rate_limited"?"請求太多，請稍後再試":c==="offline"?"沒有網路":c==="bad_key"?"API 金鑰無效，請到「設定 › AI」檢查":c==="not_granted"?"AI 還沒設定好":"AI 暫時無法回應"+(c?"（"+c+"）":""));
+    CH.msgs.pop();
+  }finally{ CH.busy=false; CH.ctl=null; chatSync(); saveChat(); }
+}
+function chatGrow(){ const t=$("#cIn"); t.style.height="auto"; t.style.height=Math.min(140,t.scrollHeight)+"px"; }
+function openChat(q){
+  if(!AI.s) return;
+  const c=$("#chat"); if(c.hidden){ c.hidden=false; chatDraw(); chatSync(); requestAnimationFrame(()=>requestAnimationFrame(()=>c.classList.add("on"))); chatFit(); }
+  if(q) setTimeout(()=>chatSend(q),reduce?0:320);
+}
+function closeChat(){
+  const c=$("#chat"); c.classList.remove("on"); $("#cIn").blur();
+  setTimeout(()=>{ if(!c.classList.contains("on")) c.hidden=true; },reduce?0:420);
+}
+// keep the composer above the on-screen keyboard
+function chatFit(){ const c=$("#chat"), v=window.visualViewport; if(c.hidden||!v) return; c.style.height=v.height+"px"; c.style.top=v.offsetTop+"px"; chatScroll(true); }
+if(window.visualViewport){ visualViewport.addEventListener("resize",chatFit); visualViewport.addEventListener("scroll",chatFit); }
+$("#aiBtn").onclick=()=>openChat();
+$("#cClose").onclick=closeChat;
+$("#cNew").onclick=()=>{ if(CH.busy) return; CH.msgs=[]; saveChat(); chatDraw(); chatSync(); };
+$("#cList").addEventListener("scroll",()=>{ const l=$("#cList"); chatStick=l.scrollHeight-l.scrollTop-l.clientHeight<60; },{passive:true});
+$("#cIn").addEventListener("input",()=>{ chatGrow(); chatSync(); });
+$("#cIn").addEventListener("keydown",e=>{ if(e.key==="Enter"&&!e.shiftKey&&!e.isComposing){ e.preventDefault(); chatSend($("#cIn").value); } });
+$("#cSend").onclick=()=>{ if(CH.busy){ CH.ctl&&CH.ctl.abort(); return; } chatSend($("#cIn").value); };
+$("#cPic").onclick=()=>$("#cFile").click();
+$("#cFile").addEventListener("change",async e=>{ const f=e.target.files&&e.target.files[0]; e.target.value=""; if(!f||!String(f.type).startsWith("image/")) return;
+  CH.img=await shrink(f); const th=$("#cThumb"); th.replaceChildren(); const im=new Image(); im.alt=""; im.src=URL.createObjectURL(CH.img); const x=el("button","ai-x"); x.setAttribute("aria-label","移除照片"); x.textContent="×"; x.onclick=()=>{ CH.img=null; chatSync(); }; th.append(im,x); chatSync(); $("#cIn").focus(); });
+$("#aiReport").onclick=()=>openChat("幫我寫 "+S.y+" 年 "+S.m+" 月的月報");
+$("#aiRec").onclick=()=>openChat("幫我從最近幾個月的帳裡找出固定支出和固定收入");
+document.addEventListener("keydown",e=>{ if(e.key==="Escape"&&!$("#chat").hidden) closeChat(); });
+function syncAIEntry(){ const on=!!AI.s; $("#aiBtn").hidden=!on; $("#aiReport").hidden=!on||!S.items.length; $("#aiRec").hidden=!on; }
+
 /* ---------- boot ---------- */
-const APP_VER="1.6.0";
+const APP_VER="1.7.0";
 $("#appVer").textContent="日日帳 v"+APP_VER;
 { const box=$("#accPick"), cur=document.documentElement.dataset.accent||"";
   ACCENTS.forEach(([a,n,c,c2])=>{ const b=el("button"); b.dataset.a=a; b.setAttribute("aria-pressed",a===cur); b.style.setProperty("--c",c); b.style.setProperty("--c2",c2); b.append(el("i"),el("span","",n));
