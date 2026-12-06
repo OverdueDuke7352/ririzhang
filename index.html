@@ -235,7 +235,49 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
 /* stats */
 .h2{font-weight:700;font-size:17px;margin:26px 4px 12px;display:flex;justify-content:space-between;align-items:center;gap:8px}
 .card{background:var(--surface);border-radius:22px;padding:18px;box-shadow:var(--shadow)}
-.acc{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;padding:8px}
+.acc{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+/* settings: a grouped list; each row opens a drawer in place */
+.grp{margin-top:16px;background:var(--surface);border-radius:22px;box-shadow:var(--shadow);overflow:hidden}
+.acd+.acd .acd-h::before{content:"";position:absolute;left:62px;right:0;top:0;border-top:1px solid var(--line)}
+.acd-h{position:relative;width:100%;display:flex;align-items:center;gap:12px;min-height:58px;padding:10px 14px;text-align:left;transition:background .2s}
+.acd-h:active{background:var(--soft)}
+.acd-h .ic{width:34px;height:34px;border-radius:10px;flex:none}
+.acd-h b{flex:1;font-weight:600;font-size:15px}
+.acd-h em{font-style:normal;color:var(--muted);font-size:13px;max-width:48%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.acd-h .chev{flex:none;color:var(--muted);transition:transform .4s var(--spring)}
+.acd.open .acd-h .chev{transform:rotate(90deg)}
+.acd-b{display:grid;grid-template-rows:0fr;transition:grid-template-rows .4s var(--ease)}
+.acd.open .acd-b{grid-template-rows:1fr}
+.acd-in{min-height:0;overflow:hidden;visibility:hidden;transition:visibility 0s .4s}
+.acd.open .acd-in{visibility:visible;transition:none}
+.acd-p{padding:2px 16px 18px;opacity:0;transform:translateY(-6px);transition:opacity .25s,transform .4s var(--ease)}
+.acd.open .acd-p{opacity:1;transform:none;transition-delay:.06s}
+.acd-seg{margin-bottom:12px}
+/* stats: tabs over one panel */
+.ptabs{position:relative;display:grid;grid-template-columns:repeat(4,1fr);margin:20px 0 6px;padding:4px;border-radius:16px;background:var(--soft);box-shadow:inset 0 0 0 1px var(--line)}
+.ptabs .pl{position:absolute;top:4px;bottom:4px;left:4px;width:calc((100% - 8px) / 4);border-radius:12px;background:var(--surface);box-shadow:0 1px 3px rgba(0,0,0,.12),0 4px 10px -6px rgba(0,0,0,.2);transition:transform .45s var(--spring)}
+.ptabs[data-i="1"] .pl{transform:translateX(100%)}.ptabs[data-i="2"] .pl{transform:translateX(200%)}.ptabs[data-i="3"] .pl{transform:translateX(300%)}
+.ptabs button{position:relative;z-index:1;padding:9px 0;font-size:14px;color:var(--muted);transition:color .2s}
+.ptabs button[aria-selected="true"]{color:var(--ink);font-weight:600}
+.spn-h{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:14px 4px 10px;min-height:34px}
+.spn-h b{font-size:15px}
+.spn{animation:fadeUp .35s var(--ease) both}
+.spn.from-l{animation:fromL .32s var(--ease) both}.spn.from-r{animation:fromR .32s var(--ease) both}
+/* the summary card shrinks on pages that don't need it */
+html[data-v="cal"] .hero,html[data-v="stats"] .hero{display:grid;grid-template-columns:auto 1fr;align-items:center;column-gap:12px;padding:14px 16px 14px 18px;border-radius:22px}
+html[data-v="cal"] .hero .coins,html[data-v="stats"] .hero .coins,html[data-v="cal"] .h-budget,html[data-v="stats"] .h-budget,html[data-v="cal"] .h-trip,html[data-v="stats"] .h-trip{display:none}
+html[data-v="cal"] .h-label,html[data-v="stats"] .h-label{grid-column:1;font-size:12px}
+html[data-v="cal"] .h-total,html[data-v="stats"] .h-total{grid-column:1;font-size:26px;margin:0}
+html[data-v="cal"] .h-total small,html[data-v="stats"] .h-total small{font-size:13px}
+html[data-v="cal"] .h-pills,html[data-v="stats"] .h-pills{grid-column:2;grid-row:1/3;justify-content:flex-end;flex-wrap:nowrap;gap:6px}
+html[data-v="cal"] .pill,html[data-v="stats"] .pill{flex:0 1 auto;padding:6px 10px;border-radius:12px}
+html[data-v="cal"] .pill b,html[data-v="stats"] .pill b{font-size:15px}
+html[data-v="set"] .hero{display:none}
+/* insights scroll sideways instead of stacking */
+#insights{display:flex!important;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;padding:2px 2px 6px;margin:0 -2px}
+#insights::-webkit-scrollbar{display:none}
+#insights .ins{flex:0 0 88%;scroll-snap-align:start}
+#insights .ins:only-child{flex-basis:100%}
 .acc button{display:grid;justify-items:center;gap:7px;padding:12px 0 10px;border-radius:16px;font-size:13px;color:var(--muted);transition:background .2s,color .2s}
 .acc i{width:36px;height:36px;border-radius:50%;background:radial-gradient(circle at 30% 25%,rgba(255,255,255,.45),transparent 50%),linear-gradient(150deg,var(--c2),var(--c));transition:box-shadow .25s,transform .3s var(--spring)}
 .acc button[aria-pressed="true"]{color:var(--ink);font-weight:600;background:var(--soft)}
@@ -959,6 +1001,13 @@ button.p-row{width:100%;text-align:left}
   box-shadow:inset 0 1px 0 var(--gl-rim),inset 0 -1px 1px var(--gl-rim2),inset 0 0 0 1px color-mix(in srgb,var(--accent) 12%,transparent),0 6px 14px -8px rgba(0,0,0,.3);
   transition:transform .55s var(--spring),width .55s var(--spring),opacity .3s}
 .tlens.on{opacity:1}
+.tlens.drag{transition:width .3s var(--spring),opacity .3s,scale .3s var(--spring);scale:1.14 1.08;
+  background:radial-gradient(120% 90% at 30% 0%,rgba(255,255,255,.7),rgba(255,255,255,0) 60%),color-mix(in srgb,var(--accent) 18%,var(--gl-tint));
+  box-shadow:inset 0 1px 0 var(--gl-rim),inset 0 0 0 1px color-mix(in srgb,var(--accent) 22%,transparent),0 10px 22px -10px rgba(0,0,0,.35)}
+.tcap{touch-action:none;-webkit-user-select:none;user-select:none}
+.tcap.dragging .tab{color:var(--muted)}
+.tcap.dragging .tab.hov{color:var(--accent)}
+.tcap.dragging .tab.hov svg{transform:scale(1.12)}
 .tlens.mv{transition:transform .55s var(--spring),width .55s var(--spring),opacity .3s,scale .25s var(--ease);scale:1.12 .86}
 .tab:active svg{transform:scale(.86)!important;transition-duration:.12s}
 /* the add button: a tinted glass disc */
@@ -1040,48 +1089,34 @@ button.p-row{width:100%;text-align:left}
     <main id="view-stats" class="stage" hidden>
       <div id="recapS"></div>
       <div id="insights"></div>
-      <div class="h2">分類排行<span class="seg" id="statSeg"><button data-t="exp" aria-pressed="true">支出</button><button data-t="inc" aria-pressed="false">收入</button></span></div>
-      <div class="card" id="donutCard"></div>
-      <div class="h2">每日支出</div>
-      <div class="card" id="barsCard"></div>
-      <div class="h2">本月概況</div>
-      <div class="kpis" id="kpis"></div>
-      <div class="h2">支付方式</div>
-      <div class="card" id="acctCard"></div>
+      <div class="ptabs" id="stTabs" role="tablist" aria-label="統計"><span class="pl" aria-hidden="true"></span><button role="tab" data-p="cat" aria-selected="true">分類</button><button role="tab" data-p="day" aria-selected="false">每日</button><button role="tab" data-p="kpi" aria-selected="false">概況</button><button role="tab" data-p="acct" aria-selected="false">付款</button></div>
+      <div class="spn" data-p="cat" role="tabpanel"><div class="spn-h"><b>分類排行</b><span class="seg" id="statSeg"><button data-t="exp" aria-pressed="true">支出</button><button data-t="inc" aria-pressed="false">收入</button></span></div><div class="card" id="donutCard"></div></div>
+      <div class="spn" data-p="day" role="tabpanel" hidden><div class="spn-h"><b>每日支出</b></div><div class="card" id="barsCard"></div></div>
+      <div class="spn" data-p="kpi" role="tabpanel" hidden><div class="spn-h"><b>本月概況</b></div><div class="kpis" id="kpis"></div></div>
+      <div class="spn" data-p="acct" role="tabpanel" hidden><div class="spn-h"><b>支付方式</b></div><div class="card" id="acctCard"></div></div>
     </main>
     <main id="view-set" class="stage" hidden>
-      <div class="h2">每月預算</div>
-      <div class="card">
-        <label class="lbl" for="budgetIn">NT$</label>
-        <div class="row"><input id="budgetIn" class="input n" type="number" inputmode="numeric" min="0" step="100" placeholder="20000"><button class="btn" id="saveBudget">儲存</button></div>
-      </div>
       <div class="tools" id="tools"></div>
-      <div class="h2">分類預算</div>
-      <div class="card cb-card" id="cbCard"></div>
-      <div id="recWrap" hidden>
-        <div class="h2">固定收支</div>
-        <div class="card" id="recCard"></div>
-      </div>
-      <div class="h2">分類<span class="seg" id="catSeg"><button data-t="exp" aria-pressed="true">支出</button><button data-t="inc" aria-pressed="false">收入</button></span></div>
-      <div class="card">
-        <div class="chips" id="chips" style="margin-top:0"></div>
+      <div class="grp" id="setGrp">
+        <section class="acd" data-k="budget"><button class="acd-h" aria-expanded="false"><i data-ic="wallet" data-c="4"></i><b>每月預算</b><em id="sumBudget"></em><svg class="chev" width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="m6 3 5 5-5 5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button><div class="acd-b"><div class="acd-in"><div class="acd-p"><label class="lbl" for="budgetIn">NT$</label>
+        <div class="row"><input id="budgetIn" class="input n" type="number" inputmode="numeric" min="0" step="100" placeholder="20000"><button class="btn" id="saveBudget">儲存</button></div></div></div></div></section>
+        <section class="acd" data-k="cb"><button class="acd-h" aria-expanded="false"><i data-ic="chart" data-c="2"></i><b>分類預算</b><em id="sumCb"></em><svg class="chev" width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="m6 3 5 5-5 5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button><div class="acd-b"><div class="acd-in"><div class="acd-p"><div class="cb-card" id="cbCard"></div></div></div></div></section>
+        <section class="acd" data-k="rec" id="recWrap" hidden><button class="acd-h" aria-expanded="false"><i data-ic="repeat" data-c="6"></i><b>固定收支</b><em id="sumRec"></em><svg class="chev" width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="m6 3 5 5-5 5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button><div class="acd-b"><div class="acd-in"><div class="acd-p"><div id="recCard"></div></div></div></div></section>
+        <section class="acd" data-k="cats"><button class="acd-h" aria-expanded="false"><i data-ic="tag" data-c="0"></i><b>分類</b><em id="sumCats"></em><svg class="chev" width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="m6 3 5 5-5 5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button><div class="acd-b"><div class="acd-in"><div class="acd-p"><div class="acd-seg"><span class="seg" id="catSeg"><button data-t="exp" aria-pressed="true">支出</button><button data-t="inc" aria-pressed="false">收入</button></span></div><div class="chips" id="chips" style="margin-top:0"></div>
         <div class="picker" id="picker"></div>
-        <div class="row"><input id="newCat" class="input" maxlength="6" placeholder="分類名稱" aria-label="分類名稱"><button class="btn ghost" id="addCat">新增</button></div>
-      </div>
-      <div class="h2">主題色</div>
-      <div class="card acc" id="accPick" role="group" aria-label="主題色"></div>
-      <div class="h2">AI</div>
-      <div class="card ai-set">
+        <div class="row"><input id="newCat" class="input" maxlength="6" placeholder="分類名稱" aria-label="分類名稱"><button class="btn ghost" id="addCat">新增</button></div></div></div></div></section>
+        <section class="acd" data-k="theme"><button class="acd-h" aria-expanded="false"><i data-ic="palette" data-c="3"></i><b>主題色</b><em id="sumAcc"></em><svg class="chev" width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="m6 3 5 5-5 5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button><div class="acd-b"><div class="acd-in"><div class="acd-p"><div class="acc" id="accPick" role="group" aria-label="主題色"></div></div></div></div></section>
+        <section class="acd" data-k="ai"><button class="acd-h" aria-expanded="false"><i data-ic="spark" data-c="3"></i><b>AI</b><em id="sumAi"></em><svg class="chev" width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="m6 3 5 5-5 5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button><div class="acd-b"><div class="acd-in"><div class="acd-p ai-set">
         <div class="row"><input id="keyIn" class="input" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="API 金鑰" aria-label="API 金鑰"><button class="btn" id="saveKey">儲存</button></div>
         <div class="ks" id="keySt" aria-live="polite"></div>
         <div class="seg" id="modelSeg" role="group" aria-label="模型"><button data-m="claude-haiku-5-5">Haiku</button><button data-m="claude-sonnet-5-5">Sonnet</button><button data-m="claude-opus-5-5">Opus</button></div>
-      </div>
-      <div class="h2">資料</div>
-      <button class="btn wide" id="exportBtn"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>匯出備份</button>
+      </div></div></div></section>
+        <section class="acd" data-k="data"><button class="acd-h" aria-expanded="false"><i data-ic="down" data-c="11"></i><b>資料</b><em id="sumData"></em><svg class="chev" width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="m6 3 5 5-5 5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button><div class="acd-b"><div class="acd-in"><div class="acd-p"><button class="btn wide" id="exportBtn"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>匯出備份</button>
       <button class="btn wide ghost" id="importBtn" style="margin-top:10px"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V4M7 9l5-5 5 5M5 20h14"/></svg><span>匯入備份</span></button>
       <input type="file" id="importIn" accept=".json,application/json,.csv,text/csv" hidden>
       <button class="csvl" id="csvBtn">匯出 CSV</button>
-      <button class="btn wide wipe" id="wipeBtn"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M9 7V4.5h6V7M6.5 7l1 13h9l1-13"/></svg><span>清除全部資料</span></button>
+      <button class="btn wide wipe" id="wipeBtn"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M9 7V4.5h6V7M6.5 7l1 13h9l1-13"/></svg><span>清除全部資料</span></button></div></div></div></section>
+      </div>
       <div class="appver" id="appVer"></div>
     </main>
   </div>
@@ -1189,6 +1224,8 @@ function setAccent(a){
 try{ const a=localStorage.getItem("ririzhang:accent")||""; if(ACCENTS.some(x=>x[0]===a)) setAccent(a); }catch(e){}
 const PALETTE = ["#E0662F","#2A7BC0","#D4405F","#7A55D0","#1F9562","#D08A10","#11899A","#8A5F3E","#4D63C2","#C0478D","#5E8A22","#6B6F78"];
 const ICONS = {
+  palette:'<path d="M12 3.5a8.5 8.5 0 1 0 0 17c1.1 0 1.7-.7 1.7-1.6 0-.5-.2-.8-.5-1.1-.3-.3-.5-.7-.5-1.1 0-.9.8-1.6 1.7-1.6h1.9a4.2 4.2 0 0 0 4.2-4.2C20.5 6.9 16.7 3.5 12 3.5Z"/><circle cx="7.6" cy="11.2" r="1.1" class="fill"/><circle cx="10.2" cy="7.6" r="1.1" class="fill"/><circle cx="14.6" cy="7.6" r="1.1" class="fill"/>',
+  spark:'<path d="M12 3.5l2 5.5 5.5 2-5.5 2-2 5.5-2-5.5-5.5-2 5.5-2Z"/>',
   food:'<path d="M4 11h16a8 8 0 0 1-16 0Z"/><path d="M9 4.5c-.8.8-.8 1.7 0 2.5M12.5 3.5c-.8.8-.8 1.7 0 2.5M16 4.5c-.8.8-.8 1.7 0 2.5"/>',
   bus:'<rect x="5" y="3" width="14" height="14" rx="3"/><path d="M5 10.5h14M8 20v-3M16 20v-3"/><circle cx="8.5" cy="13.8" r=".9" class="fill"/><circle cx="15.5" cy="13.8" r=".9" class="fill"/>',
   bag:'<path d="M5 8h14l-1.2 12H6.2Z"/><path d="M9 10V6.5a3 3 0 0 1 6 0V10"/>',
@@ -1499,7 +1536,7 @@ function countTo(el,to,signed){
 /* ---------- motion helpers ---------- */
 function flyCoin(from){
   if(reduce||!from) return;
-  const a=from.getBoundingClientRect(), b=$("#hExp").getBoundingClientRect();
+  const a=from.getBoundingClientRect(), b=$("#hExp").getBoundingClientRect(); if(!b.width) return;
   const sx=a.left+a.width/2-9, sy=a.top+a.height/2-9, ex=b.left+b.width/2-9, ey=b.top+b.height/2-9;
   const c=el("span","flyc"); document.body.append(c);
   const an=c.animate([
@@ -1803,8 +1840,17 @@ function renderStats(){
     r.append(icon(A[1],PALETTE[A[2]]),a,b); ac.append(r); });
 }
 function setSeg(seg,t){ seg.dataset.i = t==="inc"?1:0; seg.querySelectorAll("button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.t===t)); }
+function setSums(){
+  const B=S.settings.budget||0, cb=Object.keys(S.settings.cb||{}).length, rc=(S.settings.rec||[]).length, c=S.settings.cats;
+  $("#sumBudget").textContent=B?"NT$"+fmt(B):"未設定";
+  $("#sumCb").textContent=cb?cb+" 個分類":"未設定";
+  $("#sumRec").textContent=rc+" 筆";
+  $("#sumCats").textContent="支出 "+c.exp.length+" · 收入 "+c.inc.length;
+  const a=ACCENTS.find(x=>x[0]===(document.documentElement.dataset.accent||"")); $("#sumAcc").textContent=a?a[1]:"";
+  $("#sumData").textContent="備份 · 匯出";
+}
 function renderSettings(){
-  renderTools(); renderCbCard();
+  renderTools(); renderCbCard(); setSums();
   const bi=$("#budgetIn"); if(document.activeElement!==bi) bi.value=S.settings.budget||"";
   const rules=S.settings.rec||[], rc=$("#recCard"); $("#recWrap").hidden=!rules.length; rc.replaceChildren();
   rules.forEach((r,i)=>{
@@ -2133,7 +2179,15 @@ function vKb(){
 function vStopEngine(){
   if(VO.mode==="d"){ return VO.d.stop().catch(()=>{}); }
   if(VO.mode==="sr"&&VO.rec){
-    const r=VO.rec; return new Promise(res=>{ r.onend=()=>{ VO.rec=null; res(); }; try{ r.stop(); }catch(e){ res(); } setTimeout(res,1500); });
+    const tok=VO.rec, r=SRX.r, h=SRX.h;
+    return new Promise(res=>{
+      let done=false; const fin=()=>{ if(done) return; done=true; if(VO.rec===tok) VO.rec=null; res(); };
+      if(h) h.end=fin;
+      if(!r){ fin(); return; }
+      try{ r.stop(); }catch(e){ fin(); }
+      // some iPhones never report the end: abort, and if that is ignored too, start fresh next time
+      setTimeout(()=>{ if(done) return; try{ r.abort(); }catch(e){} setTimeout(()=>{ if(!done){ if(SRX.r===r){ SRX.r=null; SRX.on=false; } fin(); } },400); },1200);
+    });
   }
   return Promise.resolve();
 }
@@ -2161,29 +2215,62 @@ function vRetry(){
   if(VO.mode==="d") return dStart();
   try{ srStart(); }catch(e){ VO.srBad=true; VO.rec=null; vKb(); }
 }
-function srStart(){
-  const r=new SR(); VO.rec=r; r.lang="zh-TW"; r.interimResults=true; r.continuous=true; r.maxAlternatives=1;
+// One recognizer for the whole session: iPhone often stops hearing anything once a second recognizer is created.
+const SRX={r:null,on:false,h:null,wait:null};
+function srInst(){
+  if(SRX.r) return SRX.r;
+  const r=new SR(); r.lang="zh-TW"; r.interimResults=true; r.continuous=true; r.maxAlternatives=1;
+  r.onstart=()=>{ if(SRX.r===r&&SRX.h) SRX.h.start(); };
+  r.onaudiostart=()=>{ if(SRX.r===r&&SRX.h) SRX.h.audio(); };
+  r.onresult=e=>{ if(SRX.r===r&&SRX.h) SRX.h.result(e); };
+  r.onerror=e=>{ if(SRX.r===r&&SRX.h) SRX.h.error(e); };
+  r.onend=()=>{ if(SRX.r!==r) return; SRX.on=false; const w=SRX.wait; SRX.wait=null; if(w) w(); else if(SRX.h) SRX.h.end(); };
+  return SRX.r=r;
+}
+// run fn once the recognizer is idle
+function srIdle(fn){
+  const r=SRX.r; if(!r||!SRX.on){ fn(); return; }
+  let done=false; const go=()=>{ if(done) return; done=true; fn(); };
+  SRX.wait=go; try{ r.abort(); }catch(e){}
+  setTimeout(()=>{ if(!done){ SRX.wait=null; SRX.on=false; SRX.r=null; go(); } },600);
+}
+function srStart(fresh){
+  const tok={}; VO.rec=tok; let started=false;
   VO.base=VO.final+VO.part; VO.final=VO.base; VO.part="";
-  r.onstart=vListen; r.onaudiostart=()=>{ VO.aud=true; vListen(); };
-  // results that arrive while stopping are the last words: keep them
-  r.onresult=e=>{ if((VO.closing&&!VO.drain)||VO.rec!==r) return; let f="",p=""; for(let i=0;i<e.results.length;i++){ const x=e.results[i]; if(x.isFinal) f+=x[0].transcript; else p+=x[0].transcript; } VO.final=VO.base+f; VO.part=p; vDraw(true); };
-  r.onerror=e=>{
-    if(VO.rec!==r) return; VO.err=e.error||"";
-    if(!V_ERR[e.error]) return;
-    VO.rec=null;
-    if(VO.restarts||VO.aud){ if(VO.on&&!VO.closing) vEnd(); return; }
-    if(VO.hold&&e.error==="not-allowed"&&!VO.retried){ VO.retried=true; return vLater(); }
-    if(e.error!=="audio-capture") VO.srBad=true;
-    vKb(); toast(V_ERR[e.error],4200);
+  SRX.h={
+    start(){ if(VO.rec!==tok) return; started=true; vListen(); },
+    audio(){ if(VO.rec!==tok) return; started=true; VO.aud=true; vListen(); },
+    // results that arrive while stopping are the last words: keep them
+    result(e){ if((VO.closing&&!VO.drain)||VO.rec!==tok) return; started=true; let f="",p=""; for(let i=0;i<e.results.length;i++){ const x=e.results[i]; if(x.isFinal) f+=x[0].transcript; else p+=x[0].transcript; } VO.final=VO.base+f; VO.part=p; vDraw(true); },
+    error(e){
+      if(VO.rec!==tok) return; VO.err=e.error||"";
+      if(!V_ERR[e.error]) return;
+      VO.rec=null;
+      if(VO.restarts||VO.aud){ if(VO.on&&!VO.closing) vEnd(); return; }
+      if(VO.hold&&e.error==="not-allowed"&&!VO.retried){ VO.retried=true; return vLater(); }
+      if(e.error!=="audio-capture") VO.srBad=true;
+      vKb(); toast(V_ERR[e.error],4200);
+    },
+    end(){
+      if(VO.rec!==tok) return; VO.rec=null;
+      if(!VO.on||VO.mode!=="sr"||VO.closing) return;
+      // iPhone ends recognition after a short pause even with continuous=true; start again and keep the words so far
+      if(VO.listening&&VO.restarts<20){ VO.restarts++; srStart(); return; }
+      vEnd();
+    }
   };
-  r.onend=()=>{
-    if(VO.rec!==r) return; VO.rec=null;
-    if(!VO.on||VO.mode!=="sr"||VO.closing) return;
-    // iOS ends recognition after a short pause even with continuous=true; start again and keep the words so far
-    if(VO.listening&&VO.restarts<20){ VO.restarts++; try{ srStart(); return; }catch(e){} }
-    vEnd();
-  };
-  r.start();
+  srIdle(()=>{
+    if(VO.rec!==tok) return;
+    let r;
+    try{ r=srInst(); SRX.on=true; r.start(); }
+    catch(e){ SRX.on=false; SRX.r=null; if(!fresh) return srStart(true); VO.rec=null; VO.srBad=true; vKb(); return toast("語音辨識無法啟動，先改用打字",3600); }
+    // a start that is silently ignored: try once with a new recognizer, then fall back to typing
+    setTimeout(()=>{
+      if(VO.rec!==tok||started||!VO.on||VO.closing) return;
+      try{ r.abort(); }catch(e){} if(SRX.r===r){ SRX.r=null; SRX.on=false; }
+      if(!fresh) srStart(true); else { VO.rec=null; vKb(); toast("語音辨識沒有回應，先改用打字",3600); }
+    },2500);
+  });
 }
 function vFail(code){
   if(!VO.on||VO.mode!=="d") return;
@@ -2207,7 +2294,7 @@ function vNo(){
 function vCancel(){
   if(!VO.on) return;
   VO.closing=true; vClear();
-  if(VO.mode==="sr"&&VO.rec){ try{ VO.rec.abort(); }catch(e){} VO.rec=null; } else vStopEngine();
+  if(VO.mode==="sr"&&VO.rec){ VO.rec=null; if(SRX.r) try{ SRX.r.abort(); }catch(e){} } else vStopEngine();
   if(AI.busy&&AI.ctl) AI.ctl.abort();
   vClose();
 }
@@ -2388,6 +2475,7 @@ function go(view){
   S.view=view; S.anim=true;
   ["list","cal","stats","set"].forEach(v=>{ const e=$("#view-"+v); e.hidden=v!==view; if(v===view){ e.className="stage"; void e.offsetWidth; } });
   document.querySelectorAll(".tab").forEach(t=>t.dataset.view===view?t.setAttribute("aria-current","page"):t.removeAttribute("aria-current"));
+  document.documentElement.dataset.v=view;
   syncLens(true);
   ["#quick","#recapS","#oweCard","#insights","#tools"].forEach(s=>delete $(s).dataset.sig);
   render(); window.scrollTo({top:0,behavior:reduce?"auto":"smooth"});
@@ -2409,6 +2497,28 @@ function shiftMonth(d){
   watchMonth();
 }
 document.querySelectorAll(".tab").forEach(t=>t.onclick=()=>go(t.dataset.view));
+// drag along the tab bar: the lens follows the finger and lands on the tab where it is let go
+{ const cap=$(".tcap"), L=$("#tlens"); let st=null, eat=false;
+  const tabs=()=>[...cap.querySelectorAll(".tab")];
+  const near=x=>{ const r=cap.getBoundingClientRect(); let best=null,bd=1e9; tabs().forEach(t=>{ const d=Math.abs(r.left+t.offsetLeft+t.offsetWidth/2-x); if(d<bd){ bd=d; best=t; } }); return best; };
+  const place=x=>{ const r=cap.getBoundingClientRect(), w=L.offsetWidth; L.style.transform="translateX("+Math.max(2,Math.min(r.width-2-w,x-r.left-w/2))+"px)"; };
+  cap.addEventListener("pointerdown",e=>{ if(e.button>0) return; st={x:e.clientX,id:e.pointerId,drag:false,hov:null}; });
+  cap.addEventListener("pointermove",e=>{
+    if(!st||e.pointerId!==st.id) return;
+    if(!st.drag){ if(Math.abs(e.clientX-st.x)<7) return; st.drag=true; try{ cap.setPointerCapture(e.pointerId); }catch(_){} cap.classList.add("dragging"); L.classList.add("drag"); }
+    place(e.clientX);
+    const h=near(e.clientX); if(h!==st.hov){ if(st.hov) st.hov.classList.remove("hov"); h.classList.add("hov"); st.hov=h; try{ navigator.vibrate&&navigator.vibrate(5); }catch(_){} }
+  });
+  const end=e=>{
+    if(!st||e.pointerId!==st.id) return; const s=st; st=null; if(!s.drag) return;
+    cap.classList.remove("dragging"); L.classList.remove("drag"); if(s.hov) s.hov.classList.remove("hov");
+    eat=true; setTimeout(()=>{ eat=false; },60);
+    const t=e.type==="pointercancel"?null:near(e.clientX);
+    if(t&&t.dataset.view!==S.view) go(t.dataset.view); else syncLens(true);
+  };
+  cap.addEventListener("pointerup",end); cap.addEventListener("pointercancel",end);
+  cap.addEventListener("click",e=>{ if(eat){ e.stopPropagation(); e.preventDefault(); } },true);
+}
 $("#prevM").onclick=()=>shiftMonth(-1); $("#nextM").onclick=()=>shiftMonth(1);
 $("#q").addEventListener("input",e=>{ S.q=e.target.value; renderList(); });
 $("#statSeg").onclick=e=>{ const b=e.target.closest("button"); if(b){ S.statType=b.dataset.t; renderStats(); } };
@@ -2721,41 +2831,39 @@ $("#delBtn").onclick=()=>{
   const finish=()=>{ if(ip) instDrop(ip); else { delItem(it); lp.forEach(instDrop); } render(); };
   if(row&&!reduce){ row.classList.add("out"); setTimeout(finish,320); } else finish();
 };
-{ const fab=$("#fab"), HOLD=350; let t=0, held=false, eat=false, sx=0, sy=0, want=false;
+{ const fab=$("#fab"), HOLD=350; let t=0, held=false, eat=false, sx=0, sy=0, touch=false, upT=0;
   // tap = new entry; hold = talk while pressed, let go to send, let go over ✕ to cancel
   const reset=()=>{ clearTimeout(t); t=0; fab.classList.remove("charge"); if(!VO.on) fab.classList.remove("mic"); };
-  const overX=e=>{ const h=document.elementFromPoint(e.clientX,e.clientY); return !!(h&&h.closest("#vX")); };
-  const release=e=>{
+  const overX=(x,y)=>{ const h=document.elementFromPoint(x,y); return !!(h&&h.closest("#vX")); };
+  const release=(x,y,up)=>{
     if(!held) return false;
-    const lost=!e||e.type==="pointercancel", cancel=!lost&&overX(e);
-    held=false; VO.hold=false; eat=true; setTimeout(()=>{ eat=false; },500);
+    const cancel=up&&overX(x,y);
+    held=false; VO.hold=false; eat=true; clearTimeout(upT); setTimeout(()=>{ eat=false; },500);
     $("#voice").classList.remove("hold"); $("#vX").classList.remove("arm");
     if(!VO.on||VO.mode==="kb") return true;
-    if(cancel){ vCancel(); return true; }
+    if(cancel) vCancel();
     // lifting the finger counts as a tap, so a start refused during the hold can run now
-    if(VO.later){
-      // WebKit counts touchend, not pointerup, as the tap
-      if(e.pointerType==="touch"){ want=true; setTimeout(()=>{ if(want){ want=false; vRetry(); } },350); } else vRetry();
-      return true;
-    }
-    // the system took the touch away: keep listening; a pause or ✓ finishes
-    if(lost){ vArm(); return true; }
-    vDone(); return true;
+    else if(VO.later) vRetry();
+    else vDone();
+    return true;
   };
   fab.addEventListener("pointerdown",e=>{
     if(e.button>0||VO.on) return;
-    held=false; sx=e.clientX; sy=e.clientY; try{ fab.setPointerCapture(e.pointerId); }catch(_){}
+    held=false; touch=e.pointerType==="touch"; sx=e.clientX; sy=e.clientY; try{ fab.setPointerCapture(e.pointerId); }catch(_){}
     fab.classList.add("charge");
     t=setTimeout(()=>{ t=0; held=true; fab.classList.remove("charge"); try{ navigator.vibrate&&navigator.vibrate(18); }catch(_){}
       VO.hold=true; startVoice(); if(VO.on&&VO.mode!=="kb") $("#voice").classList.add("hold"); },HOLD);
   });
   fab.addEventListener("pointermove",e=>{
     if(t&&Math.hypot(e.clientX-sx,e.clientY-sy)>14) reset();
-    else if(held) $("#vX").classList.toggle("arm",overX(e));
+    else if(held) $("#vX").classList.toggle("arm",overX(e.clientX,e.clientY));
   });
-  fab.addEventListener("pointerup",e=>{ if(!release(e)) reset(); });
-  fab.addEventListener("pointercancel",e=>{ if(!release(e)) reset(); });
-  fab.addEventListener("touchend",()=>{ if(want){ want=false; vRetry(); } });
+  // on touch screens the end of the touch is the reliable signal (Safari may cancel the pointer mid-hold); pointerup is only a backstop
+  fab.addEventListener("pointerup",e=>{ if(!held) return reset(); if(touch){ const x=e.clientX, y=e.clientY; clearTimeout(upT); upT=setTimeout(()=>release(x,y,true),400); } else release(e.clientX,e.clientY,true); });
+  fab.addEventListener("pointercancel",()=>{ if(!held) return reset(); if(!touch) release(0,0,false); });
+  addEventListener("touchmove",e=>{ if(held&&touch&&e.touches[0]) $("#vX").classList.toggle("arm",overX(e.touches[0].clientX,e.touches[0].clientY)); },{passive:true});
+  addEventListener("touchend",e=>{ if(!held||!touch||e.touches.length) return; const p=e.changedTouches[0]; release(p?p.clientX:0,p?p.clientY:0,!!p); },true);
+  addEventListener("touchcancel",e=>{ if(held&&touch&&!e.touches.length) release(0,0,false); },true);
   fab.addEventListener("contextmenu",e=>e.preventDefault());
   fab.addEventListener("click",()=>{ if(eat){ eat=false; return; } reset(); openSheet(null); });
 }
@@ -3554,11 +3662,35 @@ async function siriRun(){
 }
 
 /* ---------- boot ---------- */
-const APP_VER="1.5.0";
+const APP_VER="1.6.0";
 $("#appVer").textContent="日日帳 v"+APP_VER;
 { const box=$("#accPick"), cur=document.documentElement.dataset.accent||"";
   ACCENTS.forEach(([a,n,c,c2])=>{ const b=el("button"); b.dataset.a=a; b.setAttribute("aria-pressed",a===cur); b.style.setProperty("--c",c); b.style.setProperty("--c2",c2); b.append(el("i"),el("span","",n));
-    b.onclick=()=>{ setAccent(a); try{ localStorage.setItem("ririzhang:accent",a); }catch(e){} syncLens(false); }; box.append(b); }); }
+    b.onclick=()=>{ setAccent(a); try{ localStorage.setItem("ririzhang:accent",a); }catch(e){} syncLens(false); $("#sumAcc").textContent=n; }; box.append(b); }); }
+document.documentElement.dataset.v=S.view;
+// settings drawers: one open at a time
+document.querySelectorAll(".acd-h [data-ic]").forEach(x=>x.replaceWith(icon(x.dataset.ic,PALETTE[+x.dataset.c])));
+document.querySelectorAll(".acd").forEach(sec=>{
+  const h=sec.querySelector(".acd-h");
+  h.onclick=()=>{
+    const open=!sec.classList.contains("open");
+    document.querySelectorAll(".acd.open").forEach(o=>{ if(o!==sec){ o.classList.remove("open"); o.querySelector(".acd-h").setAttribute("aria-expanded","false"); } });
+    sec.classList.toggle("open",open); h.setAttribute("aria-expanded",open);
+    if(open) setTimeout(()=>{ const r=sec.getBoundingClientRect(), lim=innerHeight-110; if(r.bottom>lim) scrollBy({top:Math.min(r.bottom-lim,r.top-90),behavior:reduce?"auto":"smooth"}); },420);
+  };
+});
+// stats tabs
+{ const T=$("#stTabs"), bs=[...T.querySelectorAll("button")]; let cur=0;
+  const pick=i=>{ if(i===cur) return; const d=i>cur?"from-r":"from-l"; cur=i; T.dataset.i=i;
+    bs.forEach((b,j)=>b.setAttribute("aria-selected",j===i));
+    document.querySelectorAll("#view-stats .spn").forEach(p=>{ const on=p.dataset.p===bs[i].dataset.p; p.hidden=!on; if(on){ p.className="spn"; void p.offsetWidth; p.className="spn "+d; } }); };
+  bs.forEach((b,i)=>b.onclick=()=>pick(i));
+  // swipe the panel sideways to change tabs
+  let x0=null,y0=0;
+  $("#view-stats").addEventListener("touchstart",e=>{ const t=e.touches[0]; x0=e.target.closest(".spn")?t.clientX:null; y0=t.clientY; },{passive:true});
+  $("#view-stats").addEventListener("touchend",e=>{ if(x0==null) return; const t=e.changedTouches[0], dx=t.clientX-x0, dy=t.clientY-y0; x0=null;
+    if(Math.abs(dx)>60&&Math.abs(dx)>Math.abs(dy)*1.6) pick(Math.max(0,Math.min(3,cur+(dx<0?1:-1)))); },{passive:true});
+}
 { let pv=null; try{ pv=localStorage.getItem("ririzhang:ver"); localStorage.setItem("ririzhang:ver",APP_VER); }catch(e){} if(pv&&pv!==APP_VER) setTimeout(()=>toast("已更新到 v"+APP_VER),900); }
 { const vm=document.querySelector('meta[name="viewport"]'); if(vm&&!/maximum-scale/.test(vm.content)) vm.content+=",maximum-scale=1"; }
 render();
@@ -3590,7 +3722,9 @@ siriRun(); addEventListener("hashchange",siriRun);
   const get=x=>{ try{ return localStorage.getItem(x)||""; }catch(e){ return ""; } };
   const set=(x,v)=>{ try{ v?localStorage.setItem(x,v):localStorage.removeItem(x); }catch(e){} };
   const st=document.getElementById("keySt");
-  const show=(t,c)=>{ st.textContent=t; st.className="ks"+(c?" "+c:""); };
+  const MN={"claude-haiku-5-5":"Haiku","claude-sonnet-5-5":"Sonnet","claude-opus-5-5":"Opus"};
+  const sum=()=>{ const e=document.getElementById("sumAi"); if(e) e.textContent=(get("rzo:key")?MN[get("rzo:model")||"claude-haiku-5-5"]:"未設定"); };
+  const show=(t,c)=>{ st.textContent=t; st.className="ks"+(c?" "+c:""); sum(); };
   const tail=v=>"…"+v.slice(-4);
   k.value=get("rzo:key"); if(k.value) show("已儲存 "+tail(k.value));
   let seq=0, tmr=0;
@@ -3611,7 +3745,8 @@ siriRun(); addEventListener("hashchange",siriRun);
   document.getElementById("saveKey").onclick=()=>{ k.blur(); commit(k.value.trim()); };
   const cur=get("rzo:model")||"claude-haiku-5-5";
   const bs=[...seg.querySelectorAll("button")], pick=m=>{ bs.forEach((x,i)=>{ x.setAttribute("aria-pressed",x.dataset.m===m); if(x.dataset.m===m) seg.dataset.i=i; }); };
-  pick(cur); bs.forEach(b=>b.onclick=()=>{ set("rzo:model",b.dataset.m); pick(b.dataset.m); });
+  pick(cur); bs.forEach(b=>b.onclick=()=>{ set("rzo:model",b.dataset.m); pick(b.dataset.m); sum(); });
+  sum();
 }
 try{ navigator.storage&&navigator.storage.persist&&navigator.storage.persist(); }catch(e){}
 // Ask for speech recognition (and with it the microphone) on the first tap after the app opens, so holding ＋ to talk never stops for a prompt.
