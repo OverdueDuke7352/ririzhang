@@ -307,6 +307,9 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
 .c-txt{font-size:15px;line-height:1.7;word-break:break-word}
 .c-txt p{margin:0 0 8px}.c-txt ul{margin:0 0 8px;padding-left:1.25em}.c-txt li{margin:3px 0}.c-txt>:last-child{margin-bottom:0}
 .c-txt .c-err{color:var(--spend)}
+.v-dots{display:inline-flex;gap:7px}
+.v-dots i{width:9px;height:9px;border-radius:50%;background:#fff;opacity:.35;animation:vdot 1.2s infinite;animation-delay:calc(var(--d) * 160ms)}
+@keyframes vdot{30%{opacity:1;transform:translateY(-5px)}}
 .c-dots i{background:var(--muted)}
 .c-cards:empty{display:none}.c-cards{margin-bottom:12px}
 .c-card+.c-card{margin-top:10px}.c-card{margin-top:0;background:var(--surface);border-radius:18px;padding:12px 14px;box-shadow:var(--shadow);animation:fadeUp .4s var(--ease) both}
@@ -334,9 +337,6 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
 .rp-pl .tk{display:inline-block;width:2px;height:11px;margin-right:6px;border-radius:1px;background:var(--ink);vertical-align:-1px}
 .rp-fc{margin:10px 0 0;padding:9px 11px;border-radius:12px;background:var(--soft);font-size:14px;line-height:1.55}
 .rp-fc b{font-family:var(--f-num)}
-.vlogv{position:fixed;inset:max(16px,env(safe-area-inset-top)) 12px max(16px,env(safe-area-inset-bottom));z-index:999;display:flex;flex-direction:column;gap:8px;padding:14px;border-radius:18px;background:var(--surface);color:var(--ink);box-shadow:0 20px 60px -10px rgba(0,0,0,.4)}
-.vlogv small{font-size:11px;color:var(--muted);word-break:break-all}
-.vlogv pre{flex:1;margin:0;overflow:auto;font:12px/1.5 ui-monospace,Menlo,monospace;white-space:pre-wrap;background:var(--soft);border-radius:12px;padding:10px}
 .rp-day{display:flex;align-items:baseline;gap:8px;margin-top:8px;padding:10px 12px;border-radius:12px;background:color-mix(in srgb,var(--accent) 9%,var(--surface))}
 .rp-day small{font-size:13px;color:var(--muted);white-space:nowrap}
 .rp-day b{font-family:var(--f-num);font-size:22px;font-weight:700;color:var(--accent);white-space:nowrap}
@@ -507,7 +507,7 @@ html[data-v="set"] .hero{display:none}
 .tab[aria-current="page"]{color:var(--accent);font-weight:700}
 .fab{pointer-events:auto;flex:none;width:62px;height:62px;border-radius:50%;display:grid;place-items:center;color:#fff;
   background:var(--hero2);box-shadow:0 10px 22px -10px rgba(0,0,0,.4);transition:transform .25s var(--spring)}
-@media (hover:hover){.fab:hover{transform:translateY(-2px)}.fab:not(.mic):hover .i-plus{transform:rotate(90deg)}}
+@media (hover:hover){.fab:hover{transform:translateY(-2px)}.fab:hover .i-plus{transform:rotate(90deg)}}
 .fab:active{transform:scale(.9)}
 
 /* sheet */
@@ -640,7 +640,7 @@ html[data-v="set"] .hero{display:none}
 @keyframes scanl{to{top:100%}}
 
 /* no auto-zoom on focus (iOS zooms inputs under 16px) */
-.input,.meta .input,.magic input,.search input,.ln input,#lStore,#vIn{font-size:16px}
+.input,.meta .input,.magic input,.search input,.ln input,#lStore{font-size:16px}
 
 /* receipt lines */
 .ai-b .t small .lc{display:inline-block;margin-left:4px;padding:0 6px;border-radius:6px;background:color-mix(in srgb,var(--gold) 22%,transparent);color:var(--ink);font-weight:500}
@@ -694,63 +694,6 @@ html[data-v="set"] .hero{display:none}
 .l-sum small{font-family:var(--f-body);font-size:13px;font-weight:500;color:var(--muted);margin-right:6px}
 .l-foot .btn{min-width:120px}
 
-/* fab long-press */
-.fab{position:relative;-webkit-touch-callout:none;user-select:none;-webkit-user-select:none;touch-action:none}
-.fab .chg{position:absolute;inset:-6px;width:calc(100% + 12px);height:calc(100% + 12px);pointer-events:none;overflow:visible}
-.fab .chg rect{fill:none;stroke:var(--gold);stroke-width:3;stroke-linecap:round;stroke-dasharray:100;stroke-dashoffset:100;opacity:0}
-.fab.charge .chg rect{opacity:1;stroke-dashoffset:0;transition:stroke-dashoffset .3s linear .05s,opacity .1s}
-.fab.charge{transform:scale(.94)}
-.fab .i-plus,.fab .i-mic{grid-area:1/1;transition:transform .35s var(--spring),opacity .2s}
-.fab .i-mic{opacity:0;transform:scale(.3) rotate(-60deg)}
-.fab.mic .i-plus{opacity:0;transform:scale(.3) rotate(90deg)}
-.fab.mic .i-mic{opacity:1;transform:none}
-.fab.mic{transform:scale(1.08);box-shadow:0 0 0 8px color-mix(in srgb,var(--gold) 30%,transparent),0 10px 20px -8px rgba(0,0,0,.45)}
-
-/* voice */
-.voice{position:fixed;inset:0;z-index:30;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:26px;
-  padding:calc(30px + env(safe-area-inset-top,0px)) 24px calc(30px + env(safe-area-inset-bottom,0px));color:#fff;
-  background:radial-gradient(90% 60% at 50% 38%,color-mix(in srgb,var(--hero3) 70%,transparent),transparent 70%),color-mix(in srgb,var(--hero1) 92%,#000);
-  backdrop-filter:blur(16px);opacity:0;transition:opacity .3s}
-.voice.on{opacity:1}
-.voice.off{opacity:0;transition:opacity .25s}
-.v-orb{position:relative;width:150px;height:150px;display:grid;place-items:center;animation:vIn .55s var(--spring) both}
-@keyframes vIn{from{transform:translateY(38vh) scale(.35);opacity:0}}
-.v-orb .core{position:relative;z-index:1;width:112px;height:112px;border-radius:50%;display:grid;place-items:center;
-  background:radial-gradient(circle at 30% 25%,#fff6 0,transparent 45%),linear-gradient(150deg,var(--gold),#E07B2F);box-shadow:0 18px 40px -12px rgba(0,0,0,.55),inset 0 -6px 14px rgba(0,0,0,.15);transition:transform .25s var(--spring)}
-.v-orb .rg{position:absolute;inset:19px;border-radius:50%;border:2px solid color-mix(in srgb,var(--gold) 70%,transparent);opacity:0}
-.voice.listen .v-orb .rg{animation:ripple 2.1s var(--ease) infinite}
-.voice.listen .v-orb .rg:nth-child(2){animation-delay:.7s}
-.voice.listen .v-orb .rg:nth-child(3){animation-delay:1.4s}
-.voice.talk .v-orb .core{transform:scale(1.07)}
-.voice.think .v-orb .core{animation:vThink 1.2s linear infinite}
-@keyframes vThink{50%{transform:scale(.92)}}
-.voice.think .v-orb::after{content:"";position:absolute;inset:8px;border-radius:50%;border:3px solid transparent;border-top-color:#fff;border-right-color:color-mix(in srgb,#fff 40%,transparent);animation:spin .9s linear infinite}
-.v-wave{display:flex;align-items:center;gap:5px;height:34px;--amp:.3}
-.voice.talk .v-wave{--amp:1}
-.v-wave i{width:5px;height:34px;border-radius:9px;background:#fff;opacity:.85;transform:scaleY(.15);animation:wv .9s ease-in-out infinite;animation-delay:calc(var(--d) * -130ms)}
-@keyframes wv{0%,100%{transform:scaleY(calc(.12 + var(--amp) * var(--k)))}50%{transform:scaleY(calc(.1 + var(--amp) * .15));opacity:.5}}
-.voice.think .v-wave i{animation:wvt .9s ease-in-out infinite;animation-delay:calc(var(--d) * 90ms);transform:scaleY(.14)}
-@keyframes wvt{50%{transform:scaleY(.4);opacity:.4}}
-.v-text{min-height:78px;max-width:340px;text-align:center;font-size:22px;font-weight:600;line-height:1.45;word-break:break-word}
-.v-text .p{color:#ffffff8c}
-.v-text .cur{display:inline-block;width:2px;height:1.05em;margin-left:3px;vertical-align:-3px;background:var(--gold);animation:blink 1s steps(2) infinite}
-@keyframes blink{to{opacity:0}}
-.v-dots{display:inline-flex;gap:7px}
-.v-dots i{width:9px;height:9px;border-radius:50%;background:#fff;opacity:.35;animation:vdot 1.2s infinite;animation-delay:calc(var(--d) * 160ms)}
-@keyframes vdot{30%{opacity:1;transform:translateY(-5px)}}
-.v-text.no{animation:shake .4s}
-#vIn{width:min(340px,100%);height:52px;border-radius:16px;border:0;background:#ffffff1f;color:#fff;text-align:center;font-weight:600;padding:0 16px;box-shadow:inset 0 0 0 1.5px #ffffff33}
-#vIn:focus{outline:none;box-shadow:inset 0 0 0 2px var(--gold)}
-.v-act{display:flex;gap:28px;align-items:center;animation:fadeUp .4s var(--ease) both .15s}
-.v-act button{width:58px;height:58px;border-radius:50%;display:grid;place-items:center;background:#ffffff1f;color:#fff;transition:transform .2s var(--spring),background .2s}
-.v-act button:active{transform:scale(.88)}
-.v-act .ok{width:70px;height:70px;background:#fff;color:var(--hero1)}
-.voice.think .v-act button{opacity:.4;pointer-events:none}
-.v-tip{display:none;font-size:14px;color:#ffffffb3;margin-bottom:-12px}
-
-.voice.hold .v-act .ok{display:none}
-.voice.hold #vX.arm{background:var(--spend);transform:scale(1.18)}
-@media (prefers-reduced-motion:reduce){.v-orb,.v-act{animation:none}.v-wave i{animation:none}.voice .v-orb .rg{animation:none!important}}
 
 /* quick */
 .quick{display:flex;gap:8px;overflow-x:auto;padding:12px 2px 6px;margin:0 -2px;scrollbar-width:none}
@@ -1012,13 +955,11 @@ body.dragging{-webkit-user-select:none;user-select:none;cursor:grabbing}
 .cal .cell.drop{background:var(--accent)!important;color:var(--surface);transform:scale(1.14)}
 .cal .cell.drop .dv,.cal .cell.drop .dn{color:var(--surface)!important}
 .sheet{overscroll-behavior:contain}
-.sheet.drag,.voice.drag,.story.drag{transition:none!important}
+.sheet.drag,.story.drag{transition:none!important}
 .sheet .grab{cursor:grab;position:relative}
 .sheet .grab::after{content:"";position:absolute;inset:-14px -60px}
 .story{touch-action:none}
 .story.out{transition:transform .28s var(--ease),opacity .28s!important;opacity:0}
-.voice{touch-action:none}
-.voice input{touch-action:auto}
 .p-top{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}
 .p-top b{font-size:19px}
 #pBody.anim>*{animation:fadeUp .4s var(--ease) both}
@@ -1316,7 +1257,7 @@ button.p-row{width:100%;text-align:left}
     
     <button class="tab" data-view="stats"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"><path d="M12 3a9 9 0 1 0 9 9h-9z"/><path d="M15 3.5A9 9 0 0 1 20.5 9H15z"/></svg>統計</button>
     <button class="tab" data-view="set"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>設定</button></div>
-    <button class="fab" id="fab" aria-label="記一筆"><svg class="chg" viewBox="0 0 72 72" aria-hidden="true"><rect x="1.5" y="1.5" width="69" height="69" rx="34.5" pathLength="100"/></svg><svg class="i-plus" width="28" height="28" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg><svg class="i-mic" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/></svg></button>
+    <button class="fab" id="fab" aria-label="記一筆"><svg class="i-plus" width="28" height="28" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg></button>
   </div>
 </nav>
 
@@ -1381,14 +1322,6 @@ button.p-row{width:100%;text-align:left}
     <div id="pBody"></div>
   </div>
 </section>
-<div class="voice" id="voice" role="dialog" aria-modal="true" aria-label="語音記帳" hidden>
-  <div class="v-orb"><span class="rg"></span><span class="rg"></span><span class="rg"></span><div class="core"><svg width="46" height="46" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/></svg></div></div>
-  <div class="v-wave" aria-hidden="true"><i style="--d:0;--k:.45"></i><i style="--d:1;--k:.75"></i><i style="--d:2;--k:1"></i><i style="--d:3;--k:.6"></i><i style="--d:4;--k:.9"></i><i style="--d:5;--k:.5"></i><i style="--d:6;--k:.7"></i></div>
-  <div class="v-text" id="vText" aria-live="polite"></div>
-  <input id="vIn" maxlength="200" enterkeyhint="send" autocomplete="off" aria-label="語音記帳" hidden>
-  <div class="v-tip" id="vTip" aria-live="polite">放開送出 · 滑到 ✕ 取消</div>
-  <div class="v-act"><button id="vX" aria-label="取消"><svg width="20" height="20" viewBox="0 0 20 20" fill="none"><path d="m5 5 10 10M15 5 5 15" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button><button class="ok" id="vOk" aria-label="完成"><svg width="28" height="28" viewBox="0 0 24 24" fill="none"><path d="M5 12.5l4.5 4.5L19 7.5" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>
-</div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <div class="snack" id="snack" role="status" aria-live="polite"><span id="snackT"></span><button id="snackB">復原</button></div>
 <div class="story" id="story" role="dialog" aria-modal="true" aria-label="月報回顧" hidden>
@@ -2156,17 +2089,16 @@ async function runAI(text,img,src){
   const extra=img?"附圖是一張收據、發票或帳單。整張記成一筆：amount 是實付總金額，note 是店名（簡短），依店家和品項判斷分類，date 用收據上的日期（看不出來就用今天）。"+
                   "另外加上 lines 陣列，逐一列出每個品項 {\"name\":品名（簡短繁體中文）,\"amount\":該品項小計}；折扣、折價用負數，服務費、稅也各列一項，讓 lines 加總等於 amount（外幣收據的 lines 用原幣金額，加總等於 fx）。"+
                   "如果是網購 App 的訂單畫面、一張圖裡有好幾張訂單，仍然整張記成一筆，但 lines 改成每張訂單一項：name 是商品（簡短），amount 用那張訂單實付的「訂單金額」，不要用劃掉的原價或商品單價。"
-                 :src==="voice"?"輸入是語音轉文字，可能有同音錯字或中文數字（例如「一百八」是 180），請推斷正確意思：「"+text+"」"
                  :"輸入：「"+text+"」";
   try{
     const list=cleanAI(await AI.s.json(aiPrompt(extra),opts));
     res=list.length;
-    if(!list.length){ if(src!=="voice") magicNo(); }
-    else { AI.pending=AI.pending.concat(list); if(!img&&src!=="voice") $("#aiIn").value=""; }
+    if(!list.length) magicNo();
+    else { AI.pending=AI.pending.concat(list); if(!img) $("#aiIn").value=""; }
   }catch(e){
     const c=e&&e.code;
     if(["not_granted","sampling_disabled","capability_disabled","capability_removed","not_declared"].includes(c)){ AI.s=null; $("#magic").hidden=true; }
-    else if(c==="cancelled"||src==="voice"){}
+    else if(c==="cancelled"){}
     else if(c==="invalid_json"||c==="empty_completion"||c==="refused") magicNo();
     else if(c==="offline") toast("沒有網路"); else if(c==="bad_key") toast("API 金鑰無效"); else if(c==="rate_limited") toast("請稍後再試");
     else if(c==="image_rejected"||c==="images_unavailable") toast("無法讀取這張照片");
@@ -2337,263 +2269,6 @@ $("#lAdd").onclick=()=>{
 };
 $("#lMeta").onclick=()=>{ const p=LN.draft; closeLines(); if(p) setTimeout(()=>openSheet(null,p,true),220); };
 
-/* ---------- voice ---------- */
-const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
-const VO={hold:false,later:false,drain:false,aud:false,err:"",d:null,on:false,mode:"",final:"",part:"",rec:null,listening:false,closing:false,srBad:false,silT:0,maxT:0,talkT:0,base:"",restarts:0};
-(async()=>{
-  try{
-    if(!(window.claude&&claude.use)) return;
-    const d=await claude.use("dictation"); if(!d) return; VO.d=d;
-    d.onPartial(({text})=>{ if(VO.on&&VO.mode==="d"&&(!VO.closing||VO.drain)){ VO.part=text||""; vDraw(true); } });
-    d.onFinal(({text})=>{ if(VO.on&&VO.mode==="d"&&(!VO.closing||VO.drain)){ VO.final+=text||""; VO.part=""; vDraw(true); } });
-    d.onState(({state,reason})=>{ if(!VO.on||VO.mode!=="d") return; if(state==="listening"){ VO.aud=true; vListen(); }
-      else if(state==="idle"&&!VO.closing){
-        // the engine stops on a pause; keep listening until the user is done
-        if(VO.listening&&VO.restarts<20&&!["hidden","viewer_stopped","stopped","not_granted"].includes(reason)){ VO.restarts++; try{ Promise.resolve(d.start()).catch(()=>{ if(VO.on&&!VO.closing) vEnd(reason); }); return; }catch(e){} }
-        vEnd(reason);
-      } });
-  }catch(e){}
-})();
-/* 語音紀錄：在設定最下面的版本號連點 5 下可以看，用來查 iPhone 上語音到底卡在哪一步 */
-let VLT=0; const VLOG=(()=>{ try{ return JSON.parse(localStorage.getItem("rz:vlog")||"[]"); }catch(e){ return []; } })();
-function vlog(t){ const n=Date.now(); if(!VLT||n-VLT>60000) VLT=n; VLOG.push("+"+(n-VLT)+" "+t); if(VLOG.length>120) VLOG.splice(0,VLOG.length-120); try{ localStorage.setItem("rz:vlog",JSON.stringify(VLOG)); }catch(e){} }
-const vTxt=()=>VO.mode==="kb"?$("#vIn").value.trim():(VO.final+VO.part).trim();
-function vClear(){ clearTimeout(VO.silT); clearTimeout(VO.maxT); clearTimeout(VO.talkT); }
-function vDraw(talk){
-  const box=$("#vText"); box.classList.remove("no"); box.replaceChildren();
-  if(!VO.final&&!VO.part){ const d=el("span","v-dots"); for(let i=0;i<3;i++){ const x=el("i"); x.style.setProperty("--d",i); d.append(x); } box.append(d); }
-  else { box.append(document.createTextNode(VO.final)); if(VO.part) box.append(el("span","p",VO.part)); if(!VO.closing) box.append(el("span","cur")); }
-  if(talk){ const v=$("#voice"); v.classList.add("talk"); clearTimeout(VO.talkT); VO.talkT=setTimeout(()=>v.classList.remove("talk"),450); vArm(); }
-}
-function vArm(){
-  if(!VO.listening||VO.closing||VO.hold) return;
-  clearTimeout(VO.silT);
-  VO.silT=setTimeout(()=>{ if(vTxt()) vDone(); else vNo(); },vTxt()?5000:12000);
-}
-function vListen(){
-  if(VO.listening||!VO.on) return;
-  VO.listening=true; $("#voice").classList.add("listen");
-  clearTimeout(VO.maxT); VO.maxT=setTimeout(()=>vDone(),90000); vArm();
-}
-function vOpen(){
-  VO.retried=false; Object.assign(VO,{sp:false,audT:0,on:true,final:"",part:"",listening:false,closing:false,drain:false,later:false,aud:false,err:"",mode:"",base:"",restarts:0}); vClear();
-  $("#vTip").textContent="放開送出 · 滑到 ✕ 取消";
-  if(AI.busy&&AI.ctl){ AI.stopQ=true; AI.ctl.abort(); }
-  const v=$("#voice"); v.className="voice"; v.hidden=false; v.style.transform=""; v.style.opacity="";
-  $("#vIn").hidden=true; $("#vIn").value=""; $("#vText").hidden=false; vDraw();
-  $("#fab").classList.add("mic");
-  requestAnimationFrame(()=>v.classList.add("on"));
-}
-function vClose(){
-  VO.on=false; VO.listening=false; vClear();
-  const v=$("#voice"); v.classList.remove("on"); v.classList.add("off"); $("#vIn").blur();
-  $("#fab").classList.remove("mic","charge");
-  setTimeout(()=>{ if(!VO.on) v.hidden=true; },280);
-}
-function vKb(){
-  if(!VO.on) return;
-  $("#voice").classList.remove("hold");
-  VO.mode="kb"; VO.listening=false; vClear();
-  const v=$("#voice"); v.classList.remove("listen","talk");
-  $("#vText").hidden=true; const i=$("#vIn"); i.hidden=false; i.value=VO.final+VO.part; i.focus();
-}
-function vStopEngine(){
-  if(VO.mode==="d"){ return VO.d.stop().catch(()=>{}); }
-  if(VO.mode==="sr"){ const tok=VO.rec; return srFree(SRX.r,true).then(()=>{ if(VO.rec===tok) VO.rec=null; }); }
-  return Promise.resolve();
-}
-const V_ERR={"not-allowed":"沒有麥克風或語音辨識權限，先改用打字","service-not-allowed":"iPhone 的聽寫功能沒開（設定 › 一般 › 鍵盤 › 啟用聽寫），先改用打字",
-  "audio-capture":"麥克風正被其他 App 使用，先改用打字","language-not-supported":"這台裝置不支援中文語音辨識，先改用打字",not_granted:"沒有語音權限，先改用打字"};
-function startVoice(){
-  if(VO.on) return;
-  vOpen(); VLT=Date.now(); vlog("=== v"+APP_VER+(IOS?" iOS":"")+(navigator.standalone?" app":"")+(SRX.dead?" dead":"")+(VO.d?" dictation":SR?" sr":" no-sr"));
-  if(VO.d){ VO.mode="d"; return dStart(); }
-  if(SR&&!VO.srBad&&!(IOS&&SRX.dead)){
-    VO.mode="sr";
-    try{ srStart(); }catch(e){ VO.srBad=true; VO.rec=null; vKb(); }
-    return;
-  }
-  vKb();
-}
-function dStart(){
-  let p; try{ p=VO.d.start(); }catch(e){ return vFail(e&&e.code); }
-  Promise.resolve(p).then(()=>{ if(VO.on&&VO.mode==="d") vListen(); },e=>vFail(e&&e.code));
-}
-// Some browsers only start listening from a tap: if starting during the hold was refused, start again when the finger lifts.
-function vLater(){ VO.later=true; $("#vTip").textContent="放開後開始聽，說完會自動送出"; }
-function vRetry(){
-  VO.later=false; VO.restarts=0;
-  if(VO.mode==="d") return dStart();
-  try{ srStart(); }catch(e){ VO.srBad=true; VO.rec=null; vKb(); }
-}
-/* iPhone 語音（WebKit bug 321436，iOS 26.6 之後）：
-   只要有一次辨識被 stop() 或 abort() 中途切斷，之後每一次都「麥克風亮著但沒有文字」，要把 App 整個關掉才會好。
-   兩份獨立回報都有效的做法：每次開始前先用語音合成說一句話、說完馬上 start()、continuous=false、而且永遠不切斷，讓它自己結束。
-   所以 iPhone 上：每次都建新的辨識器、開始前說「請說」、放開時不 stop/abort，等它講完自己結束；按住期間結束了就再說一次「請說」接著聽。
-   其他平台照舊：放開時 stop 收最後幾個字，再 abort 確定麥克風放掉。 */
-const IOS=/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1);
-const SRX={r:null,h:null,busy:0,deaf:0,dead:(()=>{ try{ return sessionStorage.getItem("rz:srdead")==="1"; }catch(e){ return false; } })()};
-function srDead(){ SRX.dead=true; vlog("marked dead"); try{ sessionStorage.setItem("rz:srdead","1"); }catch(e){} }
-// iPhone bug: the mic is on, sound is coming in, but the recognizer never reports speech. Held 2 s with no speech = stuck.
-const vDeaf=()=>IOS&&VO.mode==="sr"&&VO.aud&&!VO.sp&&!vTxt()&&Date.now()-VO.audT>2000;
-function srCue(fn){
-  const ss=window.speechSynthesis; let done=false, t=0; const go=()=>{ if(done) return; done=true; clearTimeout(t); fn(); };
-  if(!ss||!window.SpeechSynthesisUtterance){ vlog("cue none"); return go(); }
-  t=setTimeout(()=>{ vlog("cue timeout"); go(); },1800);
-  try{ if(ss.speaking||ss.pending) ss.cancel(); const u=new SpeechSynthesisUtterance("請說"); u.lang="zh-TW"; u.rate=1.3; u.volume=.7;
-    u.onstart=()=>vlog("cue start"); u.onend=()=>{ vlog("cue end"); go(); }; u.onerror=e=>{ vlog("cue error "+(e&&e.error)); go(); }; ss.speak(u); vlog("cue speak"); }catch(e){ vlog("cue throw"); go(); }
-}
-if(IOS&&window.speechSynthesis&&window.SpeechSynthesisUtterance){
-  const un=()=>{ if(VO.on) return; removeEventListener("touchend",un,true); removeEventListener("click",un,true);
-    try{ const u=new SpeechSynthesisUtterance(" "); u.volume=0; speechSynthesis.speak(u); vlog("tts unlock"); }catch(e){} };
-  addEventListener("touchend",un,true); addEventListener("click",un,true);
-}
-function srNew(){
-  const r=new SR(); r.lang="zh-TW"; r.interimResults=true; r.continuous=!IOS; r.maxAlternatives=1;
-  const me=f=>e=>{ if(SRX.r===r&&SRX.h) f(SRX.h,e); };
-  r.onstart=me(h=>h.start()); r.onaudiostart=me(h=>h.audio()); r.onresult=me((h,e)=>h.result(e)); r.onerror=me((h,e)=>h.error(e));
-  const n=SRX.n=(SRX.n||0)+1; vlog("sr#"+n+" new cont="+r.continuous);
-  if(r.addEventListener){
-  ["start","audiostart","soundstart","speechstart","speechend","soundend","audioend"].forEach(k=>r.addEventListener(k,()=>vlog("sr#"+n+" "+k)));
-  r.addEventListener("speechstart",()=>{ if(SRX.r===r) VO.sp=true; });
-  r.addEventListener("result",e=>{ let t=""; for(let i=0;i<e.results.length;i++) t+=e.results[i][0].transcript; vlog("sr#"+n+" result "+t.length+"字"); });
-  r.addEventListener("error",e=>vlog("sr#"+n+" error "+e.error));
-  r.addEventListener("end",()=>vlog("sr#"+n+" end"));
-  }
-  r.onend=()=>{ r._rzEnd=true; if(r._fin) r._fin(); if(SRX.r===r){ SRX.r=null; if(SRX.h) SRX.h.end(); } };
-  return r;
-}
-function srDrop(r){ if(!IOS) try{ r.abort(); }catch(e){} r.onstart=r.onaudiostart=r.onresult=r.onerror=null; setTimeout(()=>{ r.onend=null; },0); if(SRX.r===r) SRX.r=null; }
-// soft: stop() first so the last words still arrive, then abort; hard: abort now
-function srFree(r,soft){
-  if(!r) return Promise.resolve(); vlog("free "+(soft?"soft":"hard")+(r._rzEnd?" (ended)":""));
-  if(r._rzEnd){ srDrop(r); return Promise.resolve(); }
-  if(!soft&&SRX.r===r) SRX.r=null;
-  SRX.busy++;
-  return new Promise(res=>{
-    let t1=0,t2=0; r._fin=()=>{ clearTimeout(t1); clearTimeout(t2); res(); };
-    // iPhone: never cut a session, it ends by itself after a short pause; stop waiting sooner when nothing was heard
-    if(IOS){ t2=setTimeout(res,!soft?4000:vTxt()?6000:2500); return; }
-    try{ soft?r.stop():r.abort(); }catch(e){}
-    t1=setTimeout(()=>{ try{ r.abort(); }catch(e){} },soft?1000:0);
-    t2=setTimeout(res,soft?1600:700);
-  }).then(()=>{ r._fin=null; SRX.busy--; srDrop(r); });
-}
-function srStart(fresh){
-  const tok={}; VO.rec=tok; let started=false;
-  VO.base=VO.final+VO.part; VO.final=VO.base; VO.part="";
-  const h={
-    start(){ if(VO.rec!==tok) return; started=true; vListen(); },
-    audio(){ if(VO.rec!==tok) return; started=true; if(!VO.aud) VO.audT=Date.now(); VO.aud=true; vListen(); },
-    // results that arrive while stopping are the last words: keep them
-    result(e){ if((VO.closing&&!VO.drain)||VO.rec!==tok) return; started=true; SRX.deaf=0; VO.sp=true; let f="",p=""; for(let i=0;i<e.results.length;i++){ const x=e.results[i]; if(x.isFinal) f+=x[0].transcript; else p+=x[0].transcript; } VO.final=VO.base+f; VO.part=p; vDraw(true); },
-    error(e){
-      if(VO.rec!==tok) return; VO.err=e.error||"";
-      if(!V_ERR[e.error]) return;
-      VO.rec=null;
-      if(VO.restarts||VO.aud){ if(VO.on&&!VO.closing) vEnd(); return; }
-      if(VO.hold&&e.error==="not-allowed"&&!VO.retried){ VO.retried=true; return vLater(); }
-      if(e.error!=="audio-capture") VO.srBad=true;
-      vKb(); toast(V_ERR[e.error],4200);
-    },
-    end(){
-      if(VO.rec!==tok) return; VO.rec=null;
-      if(!VO.on||VO.mode!=="sr"||VO.closing) return;
-      // iPhone ends recognition after a short pause even with continuous=true; start again and keep the words so far
-      // iPhone listens one sentence at a time; once it has the words it is done (starting again would need another cue)
-      if(IOS&&vTxt()){ if(!VO.hold) return vDone(); VO.listening=false; $("#voice").classList.remove("listen","talk"); return; }
-      if(VO.listening&&VO.restarts<(IOS?80:20)){ VO.restarts++; srStart(); return; }
-      vEnd();
-    }
-  };
-  if(SRX.r) srFree(SRX.r,false);
-  if(window.__srWarm){ try{ window.__srWarm.abort(); }catch(e){} window.__srWarm=null; }
-  const go=()=>{
-    if(VO.rec!==tok||!VO.on||VO.closing) return;
-    let r=null;
-    try{ r=srNew(); SRX.h=h; SRX.r=r; r.start(); }
-    catch(e){ if(r) srFree(r,false); if(!fresh) return srStart(true); VO.rec=null; VO.srBad=true; vKb(); return toast("語音辨識無法啟動，先改用打字",3600); }
-    // a start that is silently ignored: try once with a new recognizer, then fall back to typing
-    setTimeout(()=>{
-      if(VO.rec!==tok||started||!VO.on||VO.closing) return;
-      srFree(r,false);
-      if(!fresh) srStart(true); else { VO.rec=null; vKb(); toast("語音辨識沒有回應，先改用打字",3600); }
-    },2500);
-  };
-  const run=()=>IOS?srCue(go):go();
-  // start right away while the finger's permission still counts; only wait when an older recognizer has not finished yet
-  if(!SRX.busy) run(); else { const t0=Date.now(), w=()=>{ if(!SRX.busy||Date.now()-t0>(IOS?4000:800)) run(); else setTimeout(w,40); }; w(); }
-}
-function vFail(code){
-  if(!VO.on||VO.mode!=="d") return;
-  VO.err=code||"";
-  if(code==="not_granted"){ VO.d=null; vKb(); return toast(V_ERR.not_granted,4200); }
-  if(VO.hold&&!VO.retried){ VO.retried=true; return vLater(); }
-  vKb();
-}
-function vEnd(reason){
-  if(reason==="hidden"||reason==="viewer_stopped"&&!vTxt()) return vCancel();
-  if(vTxt()) vDone(); else vNo();
-}
-function vNo(){
-  if(!VO.on) return;
-  // iPhone: the mic was on twice in a row but nothing came back — the recognizer is stuck, so offer the keyboard's own dictation
-  vlog("no text"+(VO.aud?"":" (no audio)"));
-  if(VO.mode==="sr"&&IOS&&VO.aud&&!vTxt()&&++SRX.deaf>=2){ SRX.deaf=0; srDead(); vStopEngine(); vKb(); return toast("語音辨識沒有反應，請按鍵盤上的麥克風說",4500); }
-  VO.closing=true; vClear(); vStopEngine();
-  const t=$("#vText"); $("#voice").classList.remove("listen","talk","think");
-  if(VO.mode==="kb"){ const i=$("#vIn"); $("#vText").hidden=true; i.hidden=false; i.style.animation="shake .4s"; setTimeout(()=>{ i.style.animation=""; VO.closing=false; },420); return; }
-  vDraw(); t.classList.add("no"); setTimeout(vClose,650);
-  if(VO.mode==="sr"||VO.mode==="d") toast(VO.aud?"沒聽到內容":"麥克風沒有啟動"+(VO.err?"（"+VO.err+"）":"")+"，可以再試一次",3600);
-}
-function vCancel(){
-  if(!VO.on) return;
-  VO.closing=true; vClear();
-  if(VO.mode==="sr"){ VO.rec=null; srFree(SRX.r,false); } else vStopEngine();
-  if(AI.busy&&AI.ctl) AI.ctl.abort();
-  vClose();
-}
-async function vDone(){
-  if(!VO.on||VO.closing) return;
-  VO.closing=true; VO.drain=true; vClear();
-  const v=$("#voice"); v.classList.remove("listen","talk");
-  await vStopEngine();
-  VO.drain=false;
-  if(!VO.on) return;
-  const text=vTxt();
-  if(!text){ VO.closing=false; return vNo(); }
-  if(VO.mode==="kb"){ $("#vIn").blur(); $("#vIn").hidden=true; $("#vText").hidden=false; }
-  VO.final=text; VO.part=""; vDraw(); v.classList.add("think");
-  const list=await parseVoice(text);
-  if(!VO.on) return;
-  v.classList.remove("think");
-  if(!list.length){ VO.closing=false; return vNo(); }
-  vClose();
-  if(S.view!=="list") go("list");
-  if(list.length===1) setTimeout(()=>openSheet(null,list[0],true),300);
-  else setTimeout(()=>$("#aiOut").scrollIntoView({block:"center",behavior:reduce?"auto":"smooth"}),320);
-}
-async function parseVoice(text){
-  if(AI.s&&!AI.busy){
-    const before=AI.pending.length, n=await runAI(text,null,"voice");
-    if(n>0) return AI.pending.slice(before);
-    if(n===0) return [];
-    if(!VO.on) return [];
-  }
-  const list=localParse(text);
-  if(list.length){ AI.pending=AI.pending.concat(list); renderAI(); }
-  return list;
-}
-function cnNum(s){
-  const D={"零":0,"〇":0,"一":1,"二":2,"兩":2,"三":3,"四":4,"五":5,"六":6,"七":7,"八":8,"九":9}, U={"十":10,"百":100,"千":1000};
-  let tot=0,sec=0,num=0,last=0,follow=0,afterU=false;
-  for(const c of s){
-    if(c in D){ num=D[c]; follow=afterU?last:0; if(D[c]===0){ last=1; follow=0; } afterU=false; }
-    else if(c in U){ sec+=(num||1)*U[c]; last=U[c]; num=0; follow=0; afterU=true; }
-    else if(c==="萬"){ tot+=(sec+num||1)*10000; sec=0; num=0; last=10000; follow=0; afterU=true; }
-  }
-  return tot+sec+(num&&follow>=100?num*follow/10:num);
-}
 const CAT_KW={exp:[["餐飲",/餐|飯|麵|吃|飲|咖啡|茶|便當|宵夜|早點|點心|麥當勞|肯德基|摩斯|小吃|火鍋|拉麵|壽司|燒肉|居酒屋|披薩|漢堡|鍋|粥|餅|豆漿|飯糰|甜點|蛋糕|麵包|奶茶|手搖|星巴克|路易莎|cama|uber ?eats|foodpanda|熊貓|外送|滷味|鹹酥雞|雞排|水果|牛排|早午|酒/i],["交通",/捷運|公車|計程車|小黃|高鐵|火車|台鐵|客運|加油|油錢|停車|uber|悠遊|ubike|youbike|機車|汽車|過路費|etc|機票|租車|gogoro/i],["日用",/全聯|超市|家樂福|好市多|costco|日用|衛生紙|洗衣|洗髮|沐浴|牙膏|牙刷|7-11|711|全家|萊爾富|超商|屈臣氏|康是美|寶雅|清潔|垃圾袋|電池/i],["娛樂",/課金|儲值|手遊|抽卡|點數卡|月卡|電影|唱歌|遊戲|展覽|演唱會|ktv|netflix|spotify|disney|youtube|steam|switch|ps5|桌遊|門票|樂園|旅遊|旅行|住宿|飯店|民宿|健身/i],["購物",/衣|鞋|褲|裙|外套|帽|網購|包包|飾品|化妝|保養品|蝦皮|momo|pchome|淘寶|amazon|uniqlo|耳機|手機殼|3c|電腦/i],["居家",/房租|租金|水電|電費|水費|瓦斯|網路費|電話費|月租|管理費|家具|ikea|宜家|維修/i],["醫療",/看診|掛號|診所|藥|醫|牙醫|健保|維他命|口罩|復健/],["教育",/書|課|學費|補習|文具|筆記本|考試|報名|hahow|udemy/i],["社交",/禮物|紅包|請客|聚會|聚餐|婚禮|禮金|喜帖|生日|同學會/]],
   inc:[["薪水",/薪/],["獎金",/獎金|紅包|年終|分紅/],["投資",/股|利息|配息|基金|定存/],["兼職",/接案|兼職|外快|打工|稿費/]]};
 function noteCat(type,note){
@@ -2613,32 +2288,6 @@ function guessCat(type,note){
   if(type==="exp"){ const p=predict(); if(p.cat&&names.includes(p.cat)) return p.cat; }
   return names.includes("其他")?"其他":names[0];
 }
-function localParse(raw){
-  let t=raw.replace(/[零〇一二兩三四五六七八九十百千萬]+/g,(m,off,s)=>{ const nx=s.charAt(off+m.length); return (m.length>1&&/[十百千萬]/.test(m))||/[元塊圓]/.test(nx)?String(cnNum(m)):m; });
-  t=t.replace(/(\d),(\d{3})/g,"$1$2");
-  const d=new Date(); if(/前天/.test(t)) d.setDate(d.getDate()-2); else if(/昨天|昨晚/.test(t)) d.setDate(d.getDate()-1);
-  const date=dstr(d);
-  const acctOf=s=>/刷卡|信用卡/.test(s)?"信用卡":/悠遊/.test(s)?"悠遊卡":/轉帳|匯款/.test(s)?"銀行轉帳":/line ?pay|街口|行動支付|apple ?pay|全支付/i.test(s)?"行動支付":/現金/.test(s)?"現金":null;
-  const all=acctOf(t), out=[];
-  t.split(/[，,。；;、\n]|還有|然後|另外/).forEach(seg=>{
-    const re=/([^0-9]*?)(\d+)\s*(?:元|塊錢|塊|圓)?/g; let m;
-    while((m=re.exec(seg))){
-      const amount=+m[2]; if(!amount||amount>99999999) continue;
-      const label=m[1], type=/薪|收入|獎金|紅包收|股利|配息|入帳|領了|賺|接案/.test(label)?"inc":"exp";
-      const note=label.replace(/前天|昨天|昨晚|今天|剛剛|刷卡|信用卡|現金|悠遊卡|轉帳|匯款|行動支付|line ?pay|街口|花了|付了|買了|吃了|喝了|總共|一共|大概|我|了|的|用|共|在|去/gi,"").replace(/\s+/g,"").slice(0,8);
-      out.push({type,cat:guessCat(type,note),amount,acct:acctOf(seg)||all||lastAcct()||"現金",date,note});
-    }
-  });
-  return out.slice(0,12);
-}
-$("#vX").onclick=vCancel;
-$("#vOk").onclick=()=>{ if(VO.closing) return; vDone(); };
-$("#vIn").addEventListener("input",()=>{ $("#vIn").style.animation=""; });
-// the tap that follows lifting the finger lands on the overlay; it must not take the keyboard away from the input
-$("#voice").addEventListener("mousedown",e=>{ if(VO.mode==="kb"&&!e.target.closest("#vIn,button")) e.preventDefault(); });
-document.addEventListener("visibilitychange",()=>{ if(!document.hidden) return; if(VO.on&&VO.mode!=="kb") vCancel(); else if(SRX.r) srFree(SRX.r,false); });
-addEventListener("pagehide",()=>{ if(SRX.r) srFree(SRX.r,false); });
-
 /* ---------- recap story ---------- */
 const COIN_ART='<svg class="raw" viewBox="0 0 70 70" aria-hidden="true"><circle cx="35" cy="39" r="26" fill="#F0A73A"/><circle cx="35" cy="34" r="26" fill="#F7C569"/><circle cx="35" cy="34" r="18" fill="none" stroke="#fff" stroke-opacity=".6" stroke-width="2.6"/><path d="M27 26l8 9 8-9M35 35v10M28.5 39.5h13" stroke="#fff" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 const ST={i:0,slides:[]};
@@ -3184,45 +2833,7 @@ $("#delBtn").onclick=()=>{
   const finish=()=>{ if(ip) instDrop(ip); else { delItem(it); lp.forEach(instDrop); } render(); };
   if(row&&!reduce){ row.classList.add("out"); setTimeout(finish,320); } else finish();
 };
-{ const fab=$("#fab"), HOLD=350; let t=0, held=false, eat=false, sx=0, sy=0, touch=false, upT=0;
-  // tap = new entry; hold = talk while pressed, let go to send, let go over ✕ to cancel
-  const reset=()=>{ clearTimeout(t); t=0; fab.classList.remove("charge"); if(!VO.on) fab.classList.remove("mic"); };
-  const overX=(x,y)=>{ const h=document.elementFromPoint(x,y); return !!(h&&h.closest("#vX")); };
-  const release=(x,y,up)=>{
-    if(!held) return false;
-    const cancel=up&&overX(x,y);
-    held=false; VO.hold=false; eat=true; clearTimeout(upT); setTimeout(()=>{ eat=false; },500);
-    $("#voice").classList.remove("hold"); $("#vX").classList.remove("arm");
-    if(VO.on&&VO.mode==="kb"&&!cancel){ $("#vIn").focus(); return true; }
-    if(!VO.on||VO.mode==="kb"){ if(cancel) vCancel(); return true; }
-    if(cancel) vCancel();
-    else if(vDeaf()){ vlog("deaf on release"); srDead(); VO.rec=null; srFree(SRX.r,false); vKb(); toast("iPhone 的語音辨識卡住了，請按鍵盤上的麥克風說",5000); }
-    // lifting the finger counts as a tap, so a start refused during the hold can run now
-    else if(VO.later) vRetry();
-    else vDone();
-    return true;
-  };
-  fab.addEventListener("pointerdown",e=>{
-    if(e.button>0||VO.on) return;
-    held=false; touch=e.pointerType==="touch"; sx=e.clientX; sy=e.clientY; try{ fab.setPointerCapture(e.pointerId); }catch(_){}
-    fab.classList.add("charge");
-    t=setTimeout(()=>{ t=0; held=true; fab.classList.remove("charge"); try{ navigator.vibrate&&navigator.vibrate(18); }catch(_){}
-      VO.hold=true; startVoice(); if(VO.on&&VO.mode!=="kb") $("#voice").classList.add("hold"); },HOLD);
-  });
-  fab.addEventListener("pointermove",e=>{
-    if(t&&Math.hypot(e.clientX-sx,e.clientY-sy)>14) reset();
-    else if(held) $("#vX").classList.toggle("arm",overX(e.clientX,e.clientY));
-  });
-  // on touch screens the end of the touch is the reliable signal (Safari may cancel the pointer mid-hold); pointerup is only a backstop
-  fab.addEventListener("pointerup",e=>{ if(!held) return reset(); if(touch){ const x=e.clientX, y=e.clientY; clearTimeout(upT); upT=setTimeout(()=>release(x,y,true),400); } else release(e.clientX,e.clientY,true); });
-  fab.addEventListener("pointercancel",()=>{ if(!held) return reset(); if(!touch) release(0,0,false); });
-  addEventListener("touchmove",e=>{ if(held&&touch&&e.touches[0]) $("#vX").classList.toggle("arm",overX(e.touches[0].clientX,e.touches[0].clientY)); },{passive:true});
-  addEventListener("touchend",e=>{ if(!held||!touch||e.touches.length) return; const p=e.changedTouches[0]; release(p?p.clientX:0,p?p.clientY:0,!!p); },true);
-  addEventListener("touchcancel",e=>{ if(held&&touch&&!e.touches.length) release(0,0,false); },true);
-  fab.addEventListener("contextmenu",e=>e.preventDefault());
-  fab.addEventListener("mousedown",e=>{ if(VO.on&&VO.mode==="kb") e.preventDefault(); });
-  fab.addEventListener("click",()=>{ if(eat){ eat=false; if(VO.on&&VO.mode==="kb") $("#vIn").focus(); return; } reset(); openSheet(null); });
-}
+$("#fab").onclick=()=>openSheet(null);
 $("#closeSheet").onclick=closeSheet; $("#scrim").onclick=closeSheet;
 document.addEventListener("keydown",e=>{
   if(DR.on){ if(e.key==="Escape") dragEnd(); return; }
@@ -3231,11 +2842,6 @@ document.addEventListener("keydown",e=>{
     if(e.key==="Escape") closeRecap();
     else if(e.key==="ArrowRight") showSlide(ST.i+1);
     else if(e.key==="ArrowLeft") showSlide(ST.i-1);
-    return;
-  }
-  if(VO.on){
-    if(e.key==="Escape"){ e.preventDefault(); vCancel(); }
-    else if(e.key==="Enter"&&!e.isComposing){ e.preventDefault(); vDone(); }
     return;
   }
   if(!$("#lsheet").hidden){
@@ -3986,61 +3592,6 @@ function sheetSwipe(sh,sc,close){
 sheetSwipe($("#sheet"),$("#scrim"),closeSheet);
 sheetSwipe($("#lsheet"),$("#scrim2"),closeLines);
 sheetSwipe($("#psheet"),$("#scrim3"),closePanel);
-{ const v=$("#voice"); let y0=0,x0=0,dy=0,id=null,on=false,eat=false;
-  v.addEventListener("pointerdown",e=>{ if(e.button||e.target.closest("input")) return; id=e.pointerId; y0=e.clientY; x0=e.clientX; dy=0; on=false; });
-  v.addEventListener("pointermove",e=>{ if(e.pointerId!==id) return; const d=e.clientY-y0;
-    if(!on){ if(d>10&&d>Math.abs(e.clientX-x0)){ on=true; v.classList.add("drag"); try{ v.setPointerCapture(id); }catch(_){} } else return; }
-    dy=Math.max(0,d); v.style.transform="translateY("+dy*.6+"px)"; v.style.opacity=String(Math.max(.15,1-dy/400)); });
-  const end=e=>{ if(e.pointerId!==id) return; id=null; if(!on) return; on=false; eat=true; setTimeout(()=>{ eat=false; },80); v.classList.remove("drag");
-    if(dy>110&&!VO.closing){ vCancel(); setTimeout(()=>{ v.style.transform=""; v.style.opacity=""; },320); } else { v.style.transform=""; v.style.opacity=""; } };
-  v.addEventListener("pointerup",end); v.addEventListener("pointercancel",end);
-  v.addEventListener("click",e=>{ if(eat){ e.stopPropagation(); e.preventDefault(); } },true);
-}
-
-/* ---------- siri shortcut: #siri-<base64, + → -p, / → -s, no => ---------- */
-function siriDecode(h){
-  const m=/^#siri-([A-Za-z0-9-]{4,1600})$/.exec(h||""); if(!m) return null;
-  let b=m[1].replace(/-([ps])/g,(_,c)=>c==="p"?"+":"/").replace(/-/g,"");
-  const pad=(4-b.length%4)%4; if(pad===3) return null; b+="=".repeat(pad);
-  let s; try{ const bin=atob(b); s=new TextDecoder("utf-8",{fatal:true}).decode(Uint8Array.from(bin,c=>c.charCodeAt(0))); }catch(e){ return null; }
-  s=s.replace(/\s+/g," ").trim(); let at=null;
-  const dm=/^\d{4}[-\/.]\d{1,2}[-\/.]\d{1,2}(?:T\d{2}:\d{2}(?::\d{2})?(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?)?(?=\s|$)\s*/.exec(s);
-  if(dm){ const tok=dm[0].trim(); if(tok.includes("T")){ const d=new Date(tok); if(!isNaN(d)) at=d; } s=s.slice(dm[0].length).trim(); }
-  s=s.replace(/^[\s,，。.、:：-]+|[\s,，。.、]+$/g,"");
-  return s?{text:s.slice(0,200),at,key:at?m[1]:m[1]+"|"+todayStr()}:null;
-}
-function siriWait(){ return new Promise(res=>{ const t0=Date.now(); (function k(){ if(S.loaded&&S.setLoaded&&AI.ready||Date.now()-t0>9000) res(); else setTimeout(k,120); })(); }); }
-async function siriParse(text){
-  if(AI.s){ try{ return cleanAI(await AI.s.json(aiPrompt("輸入是語音轉文字，可能有同音錯字或中文數字（例如「一百八」是 180），請推斷正確意思：「"+text+"」"),{modelTier:"quick"})); }catch(e){} }
-  return localParse(text);
-}
-let siriBusy=false;
-async function siriRun(){
-  const h=location.hash; if(!/^#siri-/.test(h)||siriBusy) return;
-  try{ history.replaceState(null,"",location.pathname+location.search); }catch(e){}
-  const r=siriDecode(h); if(!r) return;
-  let seen=[]; try{ seen=JSON.parse(localStorage.getItem("ririzhang:siri")||"[]"); if(!Array.isArray(seen)) seen=[]; }catch(e){}
-  if(seen.includes(r.key)) return;
-  try{ localStorage.setItem("ririzhang:siri",JSON.stringify(seen.concat(r.key).slice(-60))); }catch(e){}
-  siriBusy=true;
-  try{
-    await siriWait();
-    if(VO.on) vCancel(); if($("#sheet").classList.contains("on")) closeSheet();
-    if(S.view!=="list") go("list");
-    vOpen(); VO.mode="siri"; VO.final=r.text; VO.closing=true; vDraw(); $("#voice").classList.add("think");
-    const list=await siriParse(r.text);
-    if(!VO.on) return;
-    $("#voice").classList.remove("think");
-    if(!list.length){ $("#vText").classList.add("no"); setTimeout(()=>{ vClose(); setTimeout(()=>{ const n=r.text.slice(0,40); openSheet(null,{note:n,cat:guessCat("exp",n)}); },300); },650); return; }
-    vClose();
-    const base=r.at&&!isNaN(r.at)?+r.at:Date.now(), added=[];
-    list.forEach((p,i)=>{ const ts=r.at&&dstr(r.at)===p.date?base+i:Date.now()+i; const it=commitDraft(p,ts); if(it) added.push(it); });
-    if(!added.length) return;
-    render();
-    const one=added[0];
-    snack(added.length===1?(one.note||one.cat)+" NT$"+fmt(one.amount):"記了 "+added.length+" 筆 NT$"+fmt(sum(added)),()=>{ added.forEach(delItem); render(); });
-  }finally{ siriBusy=false; }
-}
 
 /* ---------- AI assistant ---------- */
 const CH={msgs:[],busy:false,ctl:null,img:null};
@@ -4447,12 +3998,9 @@ document.addEventListener("keydown",e=>{ if(e.key==="Escape"&&!$("#chat").hidden
 function syncAIEntry(){ const on=!!AI.s; $("#aiBtn").hidden=!on; $("#aiReport").hidden=!on||!S.items.length; $("#aiRec").hidden=!on; }
 
 /* ---------- boot ---------- */
-const APP_VER="1.16.2";
+const APP_VER="1.17.0";
 $("#appVer").textContent="日日帳 v"+APP_VER;
-{ let n=0, t=0; $("#appVer").addEventListener("click",()=>{ clearTimeout(t); t=setTimeout(()=>{ n=0; },700); if(++n<5) return; n=0;
-    const o=el("div","vlogv"), pre=el("pre","",VLOG.length?VLOG.join("\n"):"（沒有紀錄）"), bar=el("div","c-act"), cp=el("button","btn ghost","複製"), cl=el("button","btn","關閉");
-    cp.onclick=()=>{ try{ navigator.clipboard.writeText(navigator.userAgent+"\n"+VLOG.join("\n")).then(()=>toast("已複製")); }catch(e){} };
-    cl.onclick=()=>o.remove(); bar.append(cp,cl); o.append(el("small","",navigator.userAgent),pre,bar); document.body.append(o); }); }
+try{ ["rz:vlog","rzo:sr","ririzhang:siri"].forEach(k=>localStorage.removeItem(k)); sessionStorage.removeItem("rz:srdead"); }catch(e){}
 { const box=$("#accPick"), cur=document.documentElement.dataset.accent||"";
   ACCENTS.forEach(([a,n,c,c2])=>{ const b=el("button"); b.dataset.a=a; b.setAttribute("aria-pressed",a===cur); b.style.setProperty("--c",c); b.style.setProperty("--c2",c2); b.append(el("i"),el("span","",n));
     b.onclick=()=>{ setAccent(a); try{ localStorage.setItem("ririzhang:accent",a); }catch(e){} syncLens(false); $("#sumAcc").textContent=n; }; box.append(b); }); }
@@ -4546,7 +4094,7 @@ Store.init().then(()=>{
 });
 initAI().finally(()=>{ AI.ready=true; });
 addEventListener("rz-ai-key",()=>{ if(!AI.s) initAI(); });
-siriRun(); addEventListener("hashchange",siriRun);
+
 })();
 </script>
 <script>
@@ -4582,25 +4130,6 @@ siriRun(); addEventListener("hashchange",siriRun);
   sum();
 }
 try{ navigator.storage&&navigator.storage.persist&&navigator.storage.persist(); }catch(e){}
-// Ask for speech recognition (and with it the microphone) on the first tap after the app opens, so holding ＋ to talk never stops for a prompt.
-// It runs on a tap because Safari only shows the prompt from one; a separate getUserMedia call is left out, as on iPhone it can keep recognition from hearing anything.
-(()=>{
-  const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
-  let ok=false; try{ ok=localStorage.getItem("rzo:sr")==="1"; }catch(e){}
-  // iPhone: a recognition that gets cut leaves every later one deaf (WebKit bug 321436), so no warm-up there
-  if(!SR||ok||/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1)) return;
-  const warm=e=>{
-    if(e.target&&e.target.closest&&e.target.closest("#fab,input,textarea")) return;
-    removeEventListener("click",warm,true);
-    let r; try{ r=new SR(); r.lang="zh-TW"; }catch(_){ return; }
-    // the app aborts this one before starting its own, so it never keeps the mic
-    const stop=()=>{ try{ r.abort(); }catch(_){} if(window.__srWarm===r) window.__srWarm=null; };
-    r.onaudiostart=()=>{ try{ localStorage.setItem("rzo:sr","1"); }catch(_){} stop(); };
-    r.onerror=stop; r.onend=stop; window.__srWarm=r; setTimeout(stop,4000);
-    try{ r.start(); }catch(_){ stop(); }
-  };
-  addEventListener("click",warm,true);
-})();
 if("serviceWorker" in navigator){
   // A new version takes over in the background; reload only while the app is hidden so nothing being typed is lost.
   const sw=navigator.serviceWorker, had=!!sw.controller; let want=false;
