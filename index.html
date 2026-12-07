@@ -2420,12 +2420,19 @@ function vRetry(){
   if(VO.mode==="d") return dStart();
   try{ srStart(); }catch(e){ VO.srBad=true; VO.rec=null; vKb(); }
 }
-/* iPhone 語音：
-   - 用過的辨識器再 start 一次就聽不到 → 每次都建新的
-   - continuous 模式下 stop() 常常不會結束、麥克風一直被佔著，下一個辨識器就聽不到 → iPhone 改成一句一句聽，按住期間自動接著聽
-   - 放開時先 stop 收最後幾個字，再一定 abort，確定麥克風放掉；新的要等舊的真的結束（最多 0.8 秒）才開始 */
+/* iPhone 語音（WebKit bug 321436，iOS 26.6 之後）：
+   只要有一次辨識被 stop() 或 abort() 中途切斷，之後每一次都「麥克風亮著但沒有文字」，要把 App 整個關掉才會好。
+   兩份獨立回報都有效的做法：每次開始前先用語音合成說一句話、說完馬上 start()、continuous=false、而且永遠不切斷，讓它自己結束。
+   所以 iPhone 上：每次都建新的辨識器、開始前說「請說」、放開時不 stop/abort，等它講完自己結束；按住期間結束了就再說一次「請說」接著聽。
+   其他平台照舊：放開時 stop 收最後幾個字，再 abort 確定麥克風放掉。 */
 const IOS=/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1);
-const SRX={r:null,h:null,busy:0};
+const SRX={r:null,h:null,busy:0,deaf:0};
+function srCue(fn){
+  const ss=window.speechSynthesis; let done=false, t=0; const go=()=>{ if(done) return; done=true; clearTimeout(t); fn(); };
+  if(!ss||!window.SpeechSynthesisUtterance) return go();
+  t=setTimeout(go,1800);
+  try{ ss.cancel(); const u=new SpeechSynthesisUtterance("請說"); u.lang="zh-TW"; u.rate=1.3; u.volume=.6; u.onend=go; u.onerror=go; ss.speak(u); }catch(e){ go(); }
+}
 function srNew(){
   const r=new SR(); r.lang="zh-TW"; r.interimResults=true; r.continuous=!IOS; r.maxAlternatives=1;
   const me=f=>e=>{ if(SRX.r===r&&SRX.h) f(SRX.h,e); };
@@ -2433,7 +2440,7 @@ function srNew(){
   r.onend=()=>{ r._rzEnd=true; if(r._fin) r._fin(); if(SRX.r===r){ SRX.r=null; if(SRX.h) SRX.h.end(); } };
   return r;
 }
-function srDrop(r){ try{ r.abort(); }catch(e){} r.onstart=r.onaudiostart=r.onresult=r.onerror=null; setTimeout(()=>{ r.onend=null; },0); if(SRX.r===r) SRX.r=null; }
+function srDrop(r){ if(!IOS) try{ r.abort(); }catch(e){} r.onstart=r.onaudiostart=r.onresult=r.onerror=null; setTimeout(()=>{ r.onend=null; },0); if(SRX.r===r) SRX.r=null; }
 // soft: stop() first so the last words still arrive, then abort; hard: abort now
 function srFree(r,soft){
   if(!r) return Promise.resolve();
@@ -2442,6 +2449,8 @@ function srFree(r,soft){
   SRX.busy++;
   return new Promise(res=>{
     let t1=0,t2=0; r._fin=()=>{ clearTimeout(t1); clearTimeout(t2); res(); };
+    // iPhone: never cut a session, it ends by itself after a short pause; stop waiting sooner when nothing was heard
+    if(IOS){ t2=setTimeout(res,!soft?4000:vTxt()?6000:2500); return; }
     try{ soft?r.stop():r.abort(); }catch(e){}
     t1=setTimeout(()=>{ try{ r.abort(); }catch(e){} },soft?1000:0);
     t2=setTimeout(res,soft?1600:700);
@@ -2454,7 +2463,7 @@ function srStart(fresh){
     start(){ if(VO.rec!==tok) return; started=true; vListen(); },
     audio(){ if(VO.rec!==tok) return; started=true; VO.aud=true; vListen(); },
     // results that arrive while stopping are the last words: keep them
-    result(e){ if((VO.closing&&!VO.drain)||VO.rec!==tok) return; started=true; let f="",p=""; for(let i=0;i<e.results.length;i++){ const x=e.results[i]; if(x.isFinal) f+=x[0].transcript; else p+=x[0].transcript; } VO.final=VO.base+f; VO.part=p; vDraw(true); },
+    result(e){ if((VO.closing&&!VO.drain)||VO.rec!==tok) return; started=true; SRX.deaf=0; let f="",p=""; for(let i=0;i<e.results.length;i++){ const x=e.results[i]; if(x.isFinal) f+=x[0].transcript; else p+=x[0].transcript; } VO.final=VO.base+f; VO.part=p; vDraw(true); },
     error(e){
       if(VO.rec!==tok) return; VO.err=e.error||"";
       if(!V_ERR[e.error]) return;
@@ -2468,6 +2477,8 @@ function srStart(fresh){
       if(VO.rec!==tok) return; VO.rec=null;
       if(!VO.on||VO.mode!=="sr"||VO.closing) return;
       // iPhone ends recognition after a short pause even with continuous=true; start again and keep the words so far
+      // iPhone listens one sentence at a time; once it has the words it is done (starting again would need another cue)
+      if(IOS&&vTxt()){ if(!VO.hold) return vDone(); VO.listening=false; $("#voice").classList.remove("listen","talk"); return; }
       if(VO.listening&&VO.restarts<(IOS?80:20)){ VO.restarts++; srStart(); return; }
       vEnd();
     }
@@ -2486,8 +2497,9 @@ function srStart(fresh){
       if(!fresh) srStart(true); else { VO.rec=null; vKb(); toast("語音辨識沒有回應，先改用打字",3600); }
     },2500);
   };
-  // start right away while the finger's permission still counts; only wait when an older recognizer has not let go yet
-  if(!SRX.busy) go(); else { const t0=Date.now(), w=()=>{ if(!SRX.busy||Date.now()-t0>800) go(); else setTimeout(w,40); }; w(); }
+  const run=()=>IOS?srCue(go):go();
+  // start right away while the finger's permission still counts; only wait when an older recognizer has not finished yet
+  if(!SRX.busy) run(); else { const t0=Date.now(), w=()=>{ if(!SRX.busy||Date.now()-t0>(IOS?4000:800)) run(); else setTimeout(w,40); }; w(); }
 }
 function vFail(code){
   if(!VO.on||VO.mode!=="d") return;
@@ -2502,6 +2514,8 @@ function vEnd(reason){
 }
 function vNo(){
   if(!VO.on) return;
+  // iPhone: the mic was on twice in a row but nothing came back — the recognizer is stuck, so offer the keyboard's own dictation
+  if(VO.mode==="sr"&&IOS&&VO.aud&&!vTxt()&&++SRX.deaf>=2){ SRX.deaf=0; vStopEngine(); vKb(); return toast("語音辨識沒有反應，請按鍵盤上的麥克風說",4500); }
   VO.closing=true; vClear(); vStopEngine();
   const t=$("#vText"); $("#voice").classList.remove("listen","talk","think");
   if(VO.mode==="kb"){ const i=$("#vIn"); $("#vText").hidden=true; i.hidden=false; i.style.animation="shake .4s"; setTimeout(()=>{ i.style.animation=""; VO.closing=false; },420); return; }
@@ -4404,7 +4418,7 @@ document.addEventListener("keydown",e=>{ if(e.key==="Escape"&&!$("#chat").hidden
 function syncAIEntry(){ const on=!!AI.s; $("#aiBtn").hidden=!on; $("#aiReport").hidden=!on||!S.items.length; $("#aiRec").hidden=!on; }
 
 /* ---------- boot ---------- */
-const APP_VER="1.16.0";
+const APP_VER="1.16.1";
 $("#appVer").textContent="日日帳 v"+APP_VER;
 { const box=$("#accPick"), cur=document.documentElement.dataset.accent||"";
   ACCENTS.forEach(([a,n,c,c2])=>{ const b=el("button"); b.dataset.a=a; b.setAttribute("aria-pressed",a===cur); b.style.setProperty("--c",c); b.style.setProperty("--c2",c2); b.append(el("i"),el("span","",n));
@@ -4540,7 +4554,8 @@ try{ navigator.storage&&navigator.storage.persist&&navigator.storage.persist(); 
 (()=>{
   const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
   let ok=false; try{ ok=localStorage.getItem("rzo:sr")==="1"; }catch(e){}
-  if(!SR||ok) return;
+  // iPhone: a recognition that gets cut leaves every later one deaf (WebKit bug 321436), so no warm-up there
+  if(!SR||ok||/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1)) return;
   const warm=e=>{
     if(e.target&&e.target.closest&&e.target.closest("#fab,input,textarea")) return;
     removeEventListener("click",warm,true);
