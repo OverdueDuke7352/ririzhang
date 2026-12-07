@@ -3365,14 +3365,17 @@ function recSpan(y,m){
   if(!s||s<=a) return {d0:1,n:dim,full:true}; if(s>z) return {d0:dim+1,n:0,full:false};
   const d0=+s.slice(8,10); return {d0,n:dim-d0+1,full:false};
 }
-/* 每天可花：預算先扣掉這個月的固定支出（已經記的和還沒到的），剩下的平均分給今天到月底；今天花的從今天那份扣。首頁、月報、AI 都用這一個 */
+/* 每天可花：預算先扣掉這個月的固定支出和分期（已經記的和還沒到的），剩下的平均分給今天到月底；今天花的從今天那份扣。
+   今天一筆就超過兩天份額度的大筆支出，不算在今天，而是平分到今天到月底的每一天（只影響每天可花，其他統計照常）。首頁、月報、AI 都用這一個 */
 function dayRoom(items,y,m){
   const B=+S.settings.budget||0, dim=new Date(y,m,0).getDate(), td=new Date().getDate(), tds=todayStr(), k=mkey(y,m);
-  let before=0,today=0,fixed=0;
-  items.forEach(i=>{ if(i.type==="inc"||keyOf(i.date)!==k) return; if(i.rid) fixed+=i.amount; else if(i.date===tds) today+=i.amount; else before+=i.amount; });
+  let before=0,fixed=0; const now=[];
+  items.forEach(i=>{ if(i.type==="inc"||keyOf(i.date)!==k) return; if(i.rid||i.inst) fixed+=i.amount; else if(i.date===tds) now.push(i.amount); else before+=i.amount; });
   (S.settings.rec||[]).forEach(r=>{ if(r.type==="inc"||(r.from&&k<r.from)) return; if(Math.min(r.day,dim)>td) fixed+=r.amount; });
-  const dl=dim-td+1, per=B?Math.max(0,Math.round((B-fixed-before)/dl)):0;
-  return {B,per,left:per-today,today,before,fixed,dl};
+  const dl=dim-td+1, per0=B?Math.max(0,(B-fixed-before)/dl):0, cut=Math.max(300,per0*2);
+  let today=0,big=0; now.forEach(a=>{ if(B&&a>=cut) big+=a; else today+=a; });
+  const per=B?Math.max(0,Math.round((B-fixed-before-big)/dl)):0;
+  return {B,per,left:per-today,today,big,before,fixed,dl};
 }
 /* 月底預估：固定收支照規則補上，日常花費照目前的速度；月初容易被一兩筆大的帶偏，所以和上個月的日常速度混合 */
 function projectMonth(y,m,E,PE,days){
@@ -3611,7 +3614,7 @@ function chatPre(all){
   return "你是「日日帳」App 裡的記帳助理。用繁體中文（台灣用語）回答，口氣像朋友，簡潔直接。\n"+
     "今天是 "+todayStr()+"（星期"+WEEK[d.getDay()]+"）。"+(S.settings.since?"帳本從 "+S.settings.since+" 開始有紀錄。":"")+"金額都是新台幣。\n"+
     "支出分類："+names("exp")+"\n收入分類："+names("inc")+"\n支付方式："+ACCTS.map(a=>a[0]).join("、")+"\n"+
-    "每月預算（每個月共用同一個設定）："+(B?"NT$"+fmt(B):"未設定")+"\n"+(R?"本月現況（首頁顯示的數字）：每天可花 NT$"+fmt(R.per)+"（預算扣掉本月固定支出後，平均分到今天到月底共 "+R.dl+" 天），今天已花 "+fmt(R.today)+"，今天"+(R.left<0?"超支 "+fmt(-R.left):"還能花 "+fmt(R.left))+"\n":"")+"分類預算："+(cb||"未設定")+"\n固定收支（App 每月自動記）："+(rec||"沒有")+"\n\n"+
+    "每月預算（每個月共用同一個設定）："+(B?"NT$"+fmt(B):"未設定")+"\n"+(R?"本月現況（首頁顯示的數字）：每天可花 NT$"+fmt(R.per)+"（預算扣掉本月固定支出後，平均分到今天到月底共 "+R.dl+" 天），今天已花 "+fmt(R.today)+(R.big?"（另外今天的大筆支出 "+fmt(R.big)+" 已平分到今天到月底，沒算在今天）":"")+"，今天"+(R.left<0?"超支 "+fmt(-R.left):"還能花 "+fmt(R.left))+"\n":"")+"分類預算："+(cb||"未設定")+"\n固定收支（App 每月自動記）："+(rec||"沒有")+"\n\n"+
     "工具：\n"+
     "- query_ledger：查帳。任何和金額、次數、日期有關的回答都要先查，不可以猜或編。\n"+
     "- month_report：畫出某個月的月報卡（支出、結餘、日均、預算進度、月底預估、每日累積支出曲線、分類和上月比較、平日週末、常買的東西、最大筆），並回傳同樣的數字。\n"+
@@ -3852,7 +3855,7 @@ function chatTools(bub){
           change_vs_same_period_pct:d.pFull&&d.psame?r((d.exp-d.psame)/d.psame*100):null,
           daily_avg_excl_recurring:r(d.rate), prev_daily_avg_excl_recurring:r(d.prate), budget:d.budget||null, budget_used_pct:d.budget&&(d.isCur||d.d0===1)?r(d.exp/d.budget*100):null, month_elapsed_pct:r(d.days/d.dim*100),
           projected_month_end:d.isCur?d.proj:null, recurring_exp:d.fixed, recurring_still_to_come:d.pending,
-          daily_limit:d.room&&d.budget?{per_day_from_today:d.room.per,today_spent:d.room.today,today_left:d.room.left,days_left_incl_today:d.room.dl,how:"預算扣掉本月固定支出（含還沒扣的），剩下的平均分到今天到月底；跟首頁「今天還能花」同一個數字"}:null,
+          daily_limit:d.room&&d.budget?{per_day_from_today:d.room.per,today_spent:d.room.today,big_today_spread_to_month_end:d.room.big||0,today_left:d.room.left,days_left_incl_today:d.room.dl,how:"預算扣掉本月固定支出和分期（含還沒扣的），剩下的平均分到今天到月底；今天一筆超過兩天份額度的大筆支出也平分到今天到月底，不算在今天；跟首頁「今天還能花」同一個數字"}:null,
           by_cat:d.cats.filter(x=>x.amt>0||(d.pFull&&x.prev>0)).slice(0,12).map(x=>({cat:x.cat,amount:x.amt,prev_same_period:d.pFull?x.same:null,prev_whole_month:d.pFull?x.prev:null,budget:x.budget||null})),
           weekday_daily_avg:r(d.wdAvg), weekend_daily_avg:r(d.weAvg),
           frequent:d.habits.map(x=>({note:x.note,cat:x.cat,count:x.count,total:x.amt})),
@@ -3998,7 +4001,7 @@ document.addEventListener("keydown",e=>{ if(e.key==="Escape"&&!$("#chat").hidden
 function syncAIEntry(){ const on=!!AI.s; $("#aiBtn").hidden=!on; $("#aiReport").hidden=!on||!S.items.length; $("#aiRec").hidden=!on; }
 
 /* ---------- boot ---------- */
-const APP_VER="1.17.0";
+const APP_VER="1.18.0";
 $("#appVer").textContent="日日帳 v"+APP_VER;
 try{ ["rz:vlog","rzo:sr","ririzhang:siri"].forEach(k=>localStorage.removeItem(k)); sessionStorage.removeItem("rz:srdead"); }catch(e){}
 { const box=$("#accPick"), cur=document.documentElement.dataset.accent||"";
