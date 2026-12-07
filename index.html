@@ -1285,6 +1285,7 @@ button.p-row{width:100%;text-align:left}
       <button class="xc" id="fOwe" aria-pressed="false"></button>
       <button class="xc" id="fInst" aria-pressed="false"></button>
       <button class="xc" id="fRep" aria-pressed="false"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 3l3 3-3 3"/><path d="M4 11V9a3 3 0 0 1 3-3h13"/><path d="M7 21l-3-3 3-3"/><path d="M20 13v2a3 3 0 0 1-3 3H4"/></svg><span>每月</span></button>
+      <button class="xc" id="fSpr" aria-pressed="false" hidden><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg><span>攤到月底</span></button>
     </div>
     <div class="xbox" id="oweBox"><div></div></div>
     <div class="xbox" id="instBox"><div></div></div>
@@ -1762,6 +1763,7 @@ function itemRow(it,i){
   if(it.rid) s.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true">'+ICONS.repeat+'</svg>';
   if(it.trip) s.insertAdjacentHTML("beforeend",'<svg viewBox="0 0 24 24" aria-hidden="true">'+ICONS.plane+'</svg>');
   if(it.inst) s.insertAdjacentHTML("beforeend",'<svg viewBox="0 0 24 24" aria-hidden="true">'+ICONS.card+'</svg>');
+  if(it.spread) s.insertAdjacentHTML("beforeend",'<svg viewBox="0 0 24 24" aria-label="攤到月底">'+ICONS.calendar+'</svg>');
   s.append([it.note?it.cat:null,it.acct,it.inst?it.inst.k+"/"+it.inst.n+" 期":null,it.fx&&it.fx.c?fmtFx(it.fx.c,it.fx.a):null].filter(Boolean).join(" · "));
   if(it.owe&&it.owe.a){ s.append(" · "); s.append(el("span","ob2",it.owe.who+" 欠 "+fmt(it.owe.a))); }
   t.append(b,s);
@@ -1810,7 +1812,7 @@ function swipeDelete(it,wrap){
   snack("已刪除 "+(it.note||it.cat)+(ip?" 共 "+ip.n+" 期":lp.length?"和 "+lp.length+" 筆分期":""),()=>{ if(ip) instRestore(ip); else { addItem(Object.assign({},it,{del:0})); lp.forEach(instRestore); } render(); });
 }
 function dupItem(it,wrap){
-  const n=Object.assign({},it,{id:uid(),date:todayStr(),ts:Date.now(),rid:"",del:0,owe:null,inst:null,ord:null,trip:tripFor(todayStr()),lines:(it.lines||[]).filter(l=>!l.i&&!l.g)});
+  const n=Object.assign({},it,{id:uid(),date:todayStr(),ts:Date.now(),rid:"",del:0,spread:0,owe:null,inst:null,ord:null,trip:tripFor(todayStr()),lines:(it.lines||[]).filter(l=>!l.i&&!l.g)});
   flyCoin(wrap); celebrate(); addItem(n); render();
   snack("複製到今天 "+(n.note||n.cat),()=>{ delItem(n); render(); });
 }
@@ -2659,7 +2661,7 @@ function openSheet(item,pre,isDraft){
   F.type=item?item.type:(p.type||"exp"); F.cat=item?item.cat:(p.cat||null);
   F.acct=item?(item.acct||"現金"):(p.acct||lastAcct()||"現金");
   F.expr=item?String(item.amount):(p.amount?String(p.amount):"");
-  F.pre=auto&&!!p.amount; F.autoNote=auto&&!!p.note; F.rep=!!(item&&item.rid); F.catLock=false; F.catBy=null; clearTimeout(F.catT); clearTimeout(CATAI.t); CATAI.tok++; catWait(false); closeCatEd();
+  F.pre=auto&&!!p.amount; F.autoNote=auto&&!!p.note; F.rep=!!(item&&item.rid); F.spr=!!(item&&item.spread); F.catLock=false; F.catBy=null; clearTimeout(F.catT); clearTimeout(CATAI.t); CATAI.tok++; catWait(false); closeCatEd();
   $("#fDate").value=item?item.date:(p.date||(S.view==="cal"&&S.selDay?S.selDay:(isCurMonth()?todayStr():S.y+"-"+p2(S.m)+"-01")));
   $("#fNote").value=item?(item.note||""):(p.note||"");
   $("#fRep").setAttribute("aria-pressed",F.rep);
@@ -2726,7 +2728,7 @@ function save(){
     oweOnly(F.owe.who,oweA,$("#fNote").value.trim()||F.cat,date); closeSheet(); celebrate(); render(); return; }
   const bBefore=F.type==="exp"?budgetBefore(F.cat,date,ed?ed.id:""):null;
   const lines=syncLineInst(liOK?F.lines:(F.lines||[]).map(l=>Object.assign({},l,{i:0})),{date,cat:F.cat,acct:F.acct,trip:F.trip||"",note:$("#fNote").value.trim()},oldL).lines;
-  const item={id:ed?ed.id:uid(),type:F.type,amount,cat:F.cat,acct:F.acct,date,note:$("#fNote").value.trim(),ts:ed?(ed.ts||Date.now()):Date.now(),rid:"",del:0,lines,owe:oweA?{who:F.owe.who,a:oweA}:null,fx:F.fx?{c:F.fx,a:Math.max(0,evalExpr(F.expr)),r:fxRate()}:null,trip:F.trip||"",ord:ed&&ed.date===date&&ed.ord!=null?ed.ord:null};
+  const item={id:ed?ed.id:uid(),type:F.type,amount,cat:F.cat,acct:F.acct,date,note:$("#fNote").value.trim(),ts:ed?(ed.ts||Date.now()):Date.now(),rid:"",del:0,lines,owe:oweA?{who:F.owe.who,a:oweA}:null,fx:F.fx?{c:F.fx,a:Math.max(0,evalExpr(F.expr)),r:fxRate()}:null,trip:F.trip||"",ord:ed&&ed.date===date&&ed.ord!=null?ed.ord:null,spread:F.spr&&(sprOK()||(ed&&ed.spread&&ed.date===date&&F.type==="exp"&&!F.rep))?1:0};
   let rules=S.settings.rec||[], ruleChange=false;
   if(F.rep){
     let r=ed&&ed.rid?rules.find(x=>x.id===ed.rid):null;
@@ -2823,7 +2825,8 @@ function pickCat(c){
   const t=$("#catTag"); t.classList.remove("auto"); void t.offsetWidth; t.classList.add("auto");
   if(!$("#catEd").hidden) drawCatSug();
 }
-$("#fRep").onclick=()=>{ F.rep=!F.rep; $("#fRep").setAttribute("aria-pressed",F.rep); if(F.rep&&F.inst){ F.inst=null; if(F.xopen==="inst") F.xopen=null; drawInstBox(); drawX(); } };
+$("#fSpr").onclick=()=>{ F.spr=!F.spr; drawX(); };
+$("#fRep").onclick=()=>{ F.rep=!F.rep; $("#fRep").setAttribute("aria-pressed",F.rep); drawX(); if(F.rep&&F.inst){ F.inst=null; if(F.xopen==="inst") F.xopen=null; drawInstBox(); drawX(); } };
 $("#delBtn").onclick=()=>{
   const b=$("#delBtn");
   if(!F.armed){ F.armed=true; b.textContent="確定刪除"; b.classList.add("arm"); setTimeout(()=>{ if(F.armed){ F.armed=false; b.textContent=F.delL||"刪除"; b.classList.remove("arm"); } },3000); return; }
@@ -3145,7 +3148,10 @@ function totalNT(){ const v=Math.max(0,evalExpr(F.expr)); return F.fx?Math.round
 function oweNT(){ return F.owe&&F.owe.who?Math.min(Math.max(0,F.owe.a||0),totalNT()):0; }
 function myNT(){ return totalNT()-oweNT(); }
 function splitOf(k,T){ return k===1?T:Math.round(T*(k-1)/k); }
+/* 攤到月底：使用者自己選，只對今天記的一般支出有意義（固定、分期本來就先從預算扣） */
+const sprOK=()=>F.type==="exp"&&(+S.settings.budget||0)>0&&($("#fDate").value||todayStr())===todayStr()&&!F.rep&&!(F.inst&&F.inst.n>=2);
 function drawX(){
+  { const sb=$("#fSpr"), ok=sprOK(); sb.hidden=!ok; sb.setAttribute("aria-pressed",ok&&!!F.spr); }
   const at=activeTrip(), tr=tripById(F.trip), tb=$("#fTrip");
   tb.hidden=!(at||F.trip); tb.innerHTML=svgI("plane",16); tb.append(el("span","",(tr||at||{name:"旅行"}).name));
   tb.setAttribute("aria-pressed",!!F.trip);
@@ -3221,7 +3227,7 @@ function drawCb(){
   const left=B-sp; box.hidden=false; box.classList.toggle("over",left<0); box.classList.toggle("warn",left>=0&&sp>=B*.8);
   box.querySelector("i>i").style.width=Math.min(100,sp/B*100)+"%"; box.lastChild.textContent=(left<0?"超 ":"剩 ")+fmt(Math.abs(left));
 }
-$("#fDate").addEventListener("change",()=>{ drawCb(); });
+$("#fDate").addEventListener("change",()=>{ drawCb(); drawX(); });
 function budgetBefore(cat,date,exclId){ const its=monthItems(date); if(!its) return null; return its.filter(i=>i.type!=="inc"&&i.cat===cat&&i.id!==exclId).reduce((s,i)=>s+i.amount,0); }
 function budgetToast(cat,before,after){
   const B=+((S.settings.cb||{})[cat]||0); if(!B||before==null) return;
@@ -3366,14 +3372,13 @@ function recSpan(y,m){
   const d0=+s.slice(8,10); return {d0,n:dim-d0+1,full:false};
 }
 /* 每天可花：預算先扣掉這個月的固定支出和分期（已經記的和還沒到的），剩下的平均分給今天到月底；今天花的從今天那份扣。
-   今天一筆就超過兩天份額度的大筆支出，不算在今天，而是平分到今天到月底的每一天（只影響每天可花，其他統計照常）。首頁、月報、AI 都用這一個 */
+   使用者選了「攤到月底」的支出不算在今天，而是平分到今天到月底的每一天（只影響每天可花，其他統計照常）。首頁、月報、AI 都用這一個 */
 function dayRoom(items,y,m){
   const B=+S.settings.budget||0, dim=new Date(y,m,0).getDate(), td=new Date().getDate(), tds=todayStr(), k=mkey(y,m);
-  let before=0,fixed=0; const now=[];
-  items.forEach(i=>{ if(i.type==="inc"||keyOf(i.date)!==k) return; if(i.rid||i.inst) fixed+=i.amount; else if(i.date===tds) now.push(i.amount); else before+=i.amount; });
+  let before=0,fixed=0,today=0,big=0;
+  items.forEach(i=>{ if(i.type==="inc"||keyOf(i.date)!==k) return; if(i.rid||i.inst) fixed+=i.amount; else if(i.date!==tds) before+=i.amount; else if(i.spread) big+=i.amount; else today+=i.amount; });
   (S.settings.rec||[]).forEach(r=>{ if(r.type==="inc"||(r.from&&k<r.from)) return; if(Math.min(r.day,dim)>td) fixed+=r.amount; });
-  const dl=dim-td+1, per0=B?Math.max(0,(B-fixed-before)/dl):0, cut=Math.max(300,per0*2);
-  let today=0,big=0; now.forEach(a=>{ if(B&&a>=cut) big+=a; else today+=a; });
+  const dl=dim-td+1;
   const per=B?Math.max(0,Math.round((B-fixed-before-big)/dl)):0;
   return {B,per,left:per-today,today,big,before,fixed,dl};
 }
@@ -3614,7 +3619,7 @@ function chatPre(all){
   return "你是「日日帳」App 裡的記帳助理。用繁體中文（台灣用語）回答，口氣像朋友，簡潔直接。\n"+
     "今天是 "+todayStr()+"（星期"+WEEK[d.getDay()]+"）。"+(S.settings.since?"帳本從 "+S.settings.since+" 開始有紀錄。":"")+"金額都是新台幣。\n"+
     "支出分類："+names("exp")+"\n收入分類："+names("inc")+"\n支付方式："+ACCTS.map(a=>a[0]).join("、")+"\n"+
-    "每月預算（每個月共用同一個設定）："+(B?"NT$"+fmt(B):"未設定")+"\n"+(R?"本月現況（首頁顯示的數字）：每天可花 NT$"+fmt(R.per)+"（預算扣掉本月固定支出後，平均分到今天到月底共 "+R.dl+" 天），今天已花 "+fmt(R.today)+(R.big?"（另外今天的大筆支出 "+fmt(R.big)+" 已平分到今天到月底，沒算在今天）":"")+"，今天"+(R.left<0?"超支 "+fmt(-R.left):"還能花 "+fmt(R.left))+"\n":"")+"分類預算："+(cb||"未設定")+"\n固定收支（App 每月自動記）："+(rec||"沒有")+"\n\n"+
+    "每月預算（每個月共用同一個設定）："+(B?"NT$"+fmt(B):"未設定")+"\n"+(R?"本月現況（首頁顯示的數字）：每天可花 NT$"+fmt(R.per)+"（預算扣掉本月固定支出後，平均分到今天到月底共 "+R.dl+" 天），今天已花 "+fmt(R.today)+(R.big?"（另外今天有 "+fmt(R.big)+" 是使用者選了「攤到月底」的支出，已平分到今天到月底，沒算在今天）":"")+"，今天"+(R.left<0?"超支 "+fmt(-R.left):"還能花 "+fmt(R.left))+"\n":"")+"分類預算："+(cb||"未設定")+"\n固定收支（App 每月自動記）："+(rec||"沒有")+"\n\n"+
     "工具：\n"+
     "- query_ledger：查帳。任何和金額、次數、日期有關的回答都要先查，不可以猜或編。\n"+
     "- month_report：畫出某個月的月報卡（支出、結餘、日均、預算進度、月底預估、每日累積支出曲線、分類和上月比較、平日週末、常買的東西、最大筆），並回傳同樣的數字。\n"+
@@ -3855,7 +3860,7 @@ function chatTools(bub){
           change_vs_same_period_pct:d.pFull&&d.psame?r((d.exp-d.psame)/d.psame*100):null,
           daily_avg_excl_recurring:r(d.rate), prev_daily_avg_excl_recurring:r(d.prate), budget:d.budget||null, budget_used_pct:d.budget&&(d.isCur||d.d0===1)?r(d.exp/d.budget*100):null, month_elapsed_pct:r(d.days/d.dim*100),
           projected_month_end:d.isCur?d.proj:null, recurring_exp:d.fixed, recurring_still_to_come:d.pending,
-          daily_limit:d.room&&d.budget?{per_day_from_today:d.room.per,today_spent:d.room.today,big_today_spread_to_month_end:d.room.big||0,today_left:d.room.left,days_left_incl_today:d.room.dl,how:"預算扣掉本月固定支出和分期（含還沒扣的），剩下的平均分到今天到月底；今天一筆超過兩天份額度的大筆支出也平分到今天到月底，不算在今天；跟首頁「今天還能花」同一個數字"}:null,
+          daily_limit:d.room&&d.budget?{per_day_from_today:d.room.per,today_spent:d.room.today,spread_to_month_end_by_user:d.room.big||0,today_left:d.room.left,days_left_incl_today:d.room.dl,how:"預算扣掉本月固定支出和分期（含還沒扣的），剩下的平均分到今天到月底；今天記的支出裡，使用者自己選了「攤到月底」的會平分到今天到月底，不算在今天；跟首頁「今天還能花」同一個數字"}:null,
           by_cat:d.cats.filter(x=>x.amt>0||(d.pFull&&x.prev>0)).slice(0,12).map(x=>({cat:x.cat,amount:x.amt,prev_same_period:d.pFull?x.same:null,prev_whole_month:d.pFull?x.prev:null,budget:x.budget||null})),
           weekday_daily_avg:r(d.wdAvg), weekend_daily_avg:r(d.weAvg),
           frequent:d.habits.map(x=>({note:x.note,cat:x.cat,count:x.count,total:x.amt})),
@@ -4001,7 +4006,7 @@ document.addEventListener("keydown",e=>{ if(e.key==="Escape"&&!$("#chat").hidden
 function syncAIEntry(){ const on=!!AI.s; $("#aiBtn").hidden=!on; $("#aiReport").hidden=!on||!S.items.length; $("#aiRec").hidden=!on; }
 
 /* ---------- boot ---------- */
-const APP_VER="1.18.0";
+const APP_VER="1.19.0";
 $("#appVer").textContent="日日帳 v"+APP_VER;
 try{ ["rz:vlog","rzo:sr","ririzhang:siri"].forEach(k=>localStorage.removeItem(k)); sessionStorage.removeItem("rz:srdead"); }catch(e){}
 { const box=$("#accPick"), cur=document.documentElement.dataset.accent||"";
