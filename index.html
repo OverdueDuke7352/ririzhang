@@ -334,6 +334,12 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
 .rp-pl .tk{display:inline-block;width:2px;height:11px;margin-right:6px;border-radius:1px;background:var(--ink);vertical-align:-1px}
 .rp-fc{margin:10px 0 0;padding:9px 11px;border-radius:12px;background:var(--soft);font-size:14px;line-height:1.55}
 .rp-fc b{font-family:var(--f-num)}
+.rp-day{display:flex;align-items:baseline;gap:8px;margin-top:8px;padding:10px 12px;border-radius:12px;background:color-mix(in srgb,var(--accent) 9%,var(--surface))}
+.rp-day small{font-size:13px;color:var(--muted);white-space:nowrap}
+.rp-day b{font-family:var(--f-num);font-size:22px;font-weight:700;color:var(--accent);white-space:nowrap}
+.rp-day span{margin-left:auto;font-size:12.5px;color:var(--muted);font-family:var(--f-num);white-space:nowrap}
+.rp-day.warn{background:color-mix(in srgb,var(--spend) 9%,var(--surface))}
+.rp-day.warn b{color:var(--spend)}
 .rp svg{display:block;width:100%;height:auto;overflow:visible}
 .rp .cl{stroke-dasharray:1000;animation:rpDraw 1.2s var(--ease) .1s both}
 .rp-lg{display:flex;flex-wrap:wrap;gap:4px 14px;margin-top:2px;font-size:11.5px;color:var(--muted)}
@@ -1787,8 +1793,7 @@ function renderBudget(exp){
   if(past){ d.hidden=true; return; }
   d.hidden=false;
   if(!isCurMonth()){ $("#dailyL").textContent="每日可花"; d.classList.remove("over"); countTo(dv,Math.round(B/daysIn)); $("#dailyBar").style.width="0%"; return; }
-  let before=0,today=0; S.items.forEach(i=>{ if(i.type==="inc") return; if(i.date<td) before+=i.amount; else if(i.date===td) today+=i.amount; });
-  const dl=daysIn-new Date().getDate()+1, allow=Math.max(0,(B-before)/dl), lft=Math.round(allow-today), shown=Math.abs(lft);
+  const R=dayRoom(S.items,S.y,S.m), allow=R.per, today=R.today, lft=R.left, shown=Math.abs(lft);
   $("#dailyL").textContent=lft<0?"今天超支":"今天還能花"; d.classList.toggle("over",lft<0);
   if(dv._v!=null&&dv._v!==shown&&!reduce){ d.classList.remove("hit"); void d.offsetWidth; d.classList.add("hit"); }
   countTo(dv,shown);
@@ -2388,17 +2393,7 @@ function vKb(){
 }
 function vStopEngine(){
   if(VO.mode==="d"){ return VO.d.stop().catch(()=>{}); }
-  if(VO.mode==="sr"&&VO.rec){
-    const tok=VO.rec, r=SRX.r, h=SRX.h;
-    return new Promise(res=>{
-      let done=false; const fin=()=>{ if(done) return; done=true; if(VO.rec===tok) VO.rec=null; res(); };
-      if(h) h.end=fin;
-      if(!r){ fin(); return; }
-      try{ r.stop(); }catch(e){ fin(); }
-      // some iPhones never report the end: abort, and if that is ignored too, start fresh next time
-      setTimeout(()=>{ if(done) return; try{ r.abort(); }catch(e){} setTimeout(()=>{ if(!done){ if(SRX.r===r){ SRX.r=null; SRX.on=false; } fin(); } },400); },1200);
-    });
-  }
+  if(VO.mode==="sr"){ const tok=VO.rec; return srFree(SRX.r,true).then(()=>{ if(VO.rec===tok) VO.rec=null; }); }
   return Promise.resolve();
 }
 const V_ERR={"not-allowed":"沒有麥克風或語音辨識權限，先改用打字","service-not-allowed":"iPhone 的聽寫功能沒開（設定 › 一般 › 鍵盤 › 啟用聽寫），先改用打字",
@@ -2425,29 +2420,37 @@ function vRetry(){
   if(VO.mode==="d") return dStart();
   try{ srStart(); }catch(e){ VO.srBad=true; VO.rec=null; vKb(); }
 }
-// One recognizer for the whole session: iPhone often stops hearing anything once a second recognizer is created.
-const SRX={r:null,on:false,h:null,wait:null};
-function srInst(){
-  if(SRX.r) return SRX.r;
-  const r=new SR(); r.lang="zh-TW"; r.interimResults=true; r.continuous=true; r.maxAlternatives=1;
-  r.onstart=()=>{ if(SRX.r===r&&SRX.h) SRX.h.start(); };
-  r.onaudiostart=()=>{ if(SRX.r===r&&SRX.h) SRX.h.audio(); };
-  r.onresult=e=>{ if(SRX.r===r&&SRX.h) SRX.h.result(e); };
-  r.onerror=e=>{ if(SRX.r===r&&SRX.h) SRX.h.error(e); };
-  r.onend=()=>{ if(SRX.r!==r) return; SRX.on=false; const w=SRX.wait; SRX.wait=null; if(w) w(); else if(SRX.h) SRX.h.end(); };
-  return SRX.r=r;
+/* iPhone 語音：
+   - 用過的辨識器再 start 一次就聽不到 → 每次都建新的
+   - continuous 模式下 stop() 常常不會結束、麥克風一直被佔著，下一個辨識器就聽不到 → iPhone 改成一句一句聽，按住期間自動接著聽
+   - 放開時先 stop 收最後幾個字，再一定 abort，確定麥克風放掉；新的要等舊的真的結束（最多 0.8 秒）才開始 */
+const IOS=/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1);
+const SRX={r:null,h:null,busy:0};
+function srNew(){
+  const r=new SR(); r.lang="zh-TW"; r.interimResults=true; r.continuous=!IOS; r.maxAlternatives=1;
+  const me=f=>e=>{ if(SRX.r===r&&SRX.h) f(SRX.h,e); };
+  r.onstart=me(h=>h.start()); r.onaudiostart=me(h=>h.audio()); r.onresult=me((h,e)=>h.result(e)); r.onerror=me((h,e)=>h.error(e));
+  r.onend=()=>{ r._rzEnd=true; if(r._fin) r._fin(); if(SRX.r===r){ SRX.r=null; if(SRX.h) SRX.h.end(); } };
+  return r;
 }
-// run fn once the recognizer is idle
-function srIdle(fn){
-  const r=SRX.r; if(!r||!SRX.on){ fn(); return; }
-  let done=false; const go=()=>{ if(done) return; done=true; fn(); };
-  SRX.wait=go; try{ r.abort(); }catch(e){}
-  setTimeout(()=>{ if(!done){ SRX.wait=null; SRX.on=false; SRX.r=null; go(); } },600);
+function srDrop(r){ try{ r.abort(); }catch(e){} r.onstart=r.onaudiostart=r.onresult=r.onerror=null; setTimeout(()=>{ r.onend=null; },0); if(SRX.r===r) SRX.r=null; }
+// soft: stop() first so the last words still arrive, then abort; hard: abort now
+function srFree(r,soft){
+  if(!r) return Promise.resolve();
+  if(r._rzEnd){ srDrop(r); return Promise.resolve(); }
+  if(!soft&&SRX.r===r) SRX.r=null;
+  SRX.busy++;
+  return new Promise(res=>{
+    let t1=0,t2=0; r._fin=()=>{ clearTimeout(t1); clearTimeout(t2); res(); };
+    try{ soft?r.stop():r.abort(); }catch(e){}
+    t1=setTimeout(()=>{ try{ r.abort(); }catch(e){} },soft?1000:0);
+    t2=setTimeout(res,soft?1600:700);
+  }).then(()=>{ r._fin=null; SRX.busy--; srDrop(r); });
 }
 function srStart(fresh){
   const tok={}; VO.rec=tok; let started=false;
   VO.base=VO.final+VO.part; VO.final=VO.base; VO.part="";
-  SRX.h={
+  const h={
     start(){ if(VO.rec!==tok) return; started=true; vListen(); },
     audio(){ if(VO.rec!==tok) return; started=true; VO.aud=true; vListen(); },
     // results that arrive while stopping are the last words: keep them
@@ -2465,22 +2468,26 @@ function srStart(fresh){
       if(VO.rec!==tok) return; VO.rec=null;
       if(!VO.on||VO.mode!=="sr"||VO.closing) return;
       // iPhone ends recognition after a short pause even with continuous=true; start again and keep the words so far
-      if(VO.listening&&VO.restarts<20){ VO.restarts++; srStart(); return; }
+      if(VO.listening&&VO.restarts<(IOS?80:20)){ VO.restarts++; srStart(); return; }
       vEnd();
     }
   };
-  srIdle(()=>{
-    if(VO.rec!==tok) return;
-    let r;
-    try{ r=srInst(); SRX.on=true; r.start(); }
-    catch(e){ SRX.on=false; SRX.r=null; if(!fresh) return srStart(true); VO.rec=null; VO.srBad=true; vKb(); return toast("語音辨識無法啟動，先改用打字",3600); }
+  if(SRX.r) srFree(SRX.r,false);
+  if(window.__srWarm){ try{ window.__srWarm.abort(); }catch(e){} window.__srWarm=null; }
+  const go=()=>{
+    if(VO.rec!==tok||!VO.on||VO.closing) return;
+    let r=null;
+    try{ r=srNew(); SRX.h=h; SRX.r=r; r.start(); }
+    catch(e){ if(r) srFree(r,false); if(!fresh) return srStart(true); VO.rec=null; VO.srBad=true; vKb(); return toast("語音辨識無法啟動，先改用打字",3600); }
     // a start that is silently ignored: try once with a new recognizer, then fall back to typing
     setTimeout(()=>{
       if(VO.rec!==tok||started||!VO.on||VO.closing) return;
-      try{ r.abort(); }catch(e){} if(SRX.r===r){ SRX.r=null; SRX.on=false; }
+      srFree(r,false);
       if(!fresh) srStart(true); else { VO.rec=null; vKb(); toast("語音辨識沒有回應，先改用打字",3600); }
     },2500);
-  });
+  };
+  // start right away while the finger's permission still counts; only wait when an older recognizer has not let go yet
+  if(!SRX.busy) go(); else { const t0=Date.now(), w=()=>{ if(!SRX.busy||Date.now()-t0>800) go(); else setTimeout(w,40); }; w(); }
 }
 function vFail(code){
   if(!VO.on||VO.mode!=="d") return;
@@ -2504,7 +2511,7 @@ function vNo(){
 function vCancel(){
   if(!VO.on) return;
   VO.closing=true; vClear();
-  if(VO.mode==="sr"&&VO.rec){ VO.rec=null; if(SRX.r) try{ SRX.r.abort(); }catch(e){} } else vStopEngine();
+  if(VO.mode==="sr"){ VO.rec=null; srFree(SRX.r,false); } else vStopEngine();
   if(AI.busy&&AI.ctl) AI.ctl.abort();
   vClose();
 }
@@ -2589,7 +2596,8 @@ function localParse(raw){
 $("#vX").onclick=vCancel;
 $("#vOk").onclick=()=>{ if(VO.closing) return; vDone(); };
 $("#vIn").addEventListener("input",()=>{ $("#vIn").style.animation=""; });
-document.addEventListener("visibilitychange",()=>{ if(document.hidden&&VO.on&&VO.mode!=="kb") vCancel(); });
+document.addEventListener("visibilitychange",()=>{ if(!document.hidden) return; if(VO.on&&VO.mode!=="kb") vCancel(); else if(SRX.r) srFree(SRX.r,false); });
+addEventListener("pagehide",()=>{ if(SRX.r) srFree(SRX.r,false); });
 
 /* ---------- recap story ---------- */
 const COIN_ART='<svg class="raw" viewBox="0 0 70 70" aria-hidden="true"><circle cx="35" cy="39" r="26" fill="#F0A73A"/><circle cx="35" cy="34" r="26" fill="#F7C569"/><circle cx="35" cy="34" r="18" fill="none" stroke="#fff" stroke-opacity=".6" stroke-width="2.6"/><path d="M27 26l8 9 8-9M35 35v10M28.5 39.5h13" stroke="#fff" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>';
@@ -3702,11 +3710,27 @@ function renderTools(){
     const b=el("button","tool"+(live?" live":"")), d=el("div"); d.append(el("b","",l),el("small","",s)); b.append(icon(i,PALETTE[c]),d); b.onclick=fn; T.append(b); });
 }
 
+/* 帳本從哪天開始：某個月在那之前的日子不算（不是花 0，是還沒開始記） */
+function recSpan(y,m){
+  const dim=new Date(y,m,0).getDate(), a=y+"-"+p2(m)+"-01", z=y+"-"+p2(m)+"-"+p2(dim), s=sinceDate()||"";
+  if(!s||s<=a) return {d0:1,n:dim,full:true}; if(s>z) return {d0:dim+1,n:0,full:false};
+  const d0=+s.slice(8,10); return {d0,n:dim-d0+1,full:false};
+}
+/* 每天可花：預算先扣掉這個月的固定支出（已經記的和還沒到的），剩下的平均分給今天到月底；今天花的從今天那份扣。首頁、月報、AI 都用這一個 */
+function dayRoom(items,y,m){
+  const B=+S.settings.budget||0, dim=new Date(y,m,0).getDate(), td=new Date().getDate(), tds=todayStr(), k=mkey(y,m);
+  let before=0,today=0,fixed=0;
+  items.forEach(i=>{ if(i.type==="inc"||keyOf(i.date)!==k) return; if(i.rid) fixed+=i.amount; else if(i.date===tds) today+=i.amount; else before+=i.amount; });
+  (S.settings.rec||[]).forEach(r=>{ if(r.type==="inc"||(r.from&&k<r.from)) return; if(Math.min(r.day,dim)>td) fixed+=r.amount; });
+  const dl=dim-td+1, per=B?Math.max(0,Math.round((B-fixed-before)/dl)):0;
+  return {B,per,left:per-today,today,before,fixed,dl};
+}
 /* 月底預估：固定收支照規則補上，日常花費照目前的速度；月初容易被一兩筆大的帶偏，所以和上個月的日常速度混合 */
 function projectMonth(y,m,E,PE,days){
   const dim=new Date(y,m,0).getDate(), [py,pm]=prevOf(y,m), pdim=new Date(py,pm,0).getDate(), k=mkey(y,m);
-  const exp=sum(E), rate=days?(exp-sum(E.filter(i=>i.rid)))/days:0, prate=PE.length?(sum(PE)-sum(PE.filter(i=>i.rid)))/pdim:0;
-  const w=PE.length>=10?Math.max(.35,days/dim):1; let pending=0;
+  const cs=recSpan(y,m), ps=recSpan(py,pm), ed=Math.max(0,days-cs.d0+1);
+  const exp=sum(E), rate=ed?(exp-sum(E.filter(i=>i.rid)))/ed:0, prate=ps.n&&PE.length?(sum(PE)-sum(PE.filter(i=>i.rid)))/ps.n:0;
+  const w=PE.length>=10&&ps.n>=14?Math.max(.35,ed/Math.max(1,dim-cs.d0+1)):ps.n&&PE.length?Math.max(.6,ed/Math.max(1,dim-cs.d0+1)):1; let pending=0;
   (S.settings.rec||[]).forEach(r=>{ if(r.type==="inc"||(r.from&&k<r.from)) return; if(Math.min(r.day,dim)>days) pending+=r.amount; });
   return {proj:days?Math.round(exp+(w*rate+(1-w)*prate)*(dim-days)+pending):exp,rate,prate,pending};
 }
@@ -3986,14 +4010,14 @@ async function chatItems(){
   let all; try{ all=Object.values(await Store.allMonths()).flatMap(itemsOf); }catch(e){ all=knownItems(); }
   const k=mkey(S.y,S.m); return all.filter(i=>keyOf(i.date)!==k).concat(S.items);
 }
-function chatPre(){
-  const d=new Date(), names=t=>(S.settings.cats[t]||[]).map(c=>c[0]).join("、"), B=S.settings.budget||0;
+function chatPre(all){
+  const d=new Date(), cy=d.getFullYear(), cm=d.getMonth()+1, R=all&&S.settings.budget?dayRoom(all,cy,cm):null, names=t=>(S.settings.cats[t]||[]).map(c=>c[0]).join("、"), B=S.settings.budget||0;
   const cb=Object.entries(S.settings.cb||{}).map(([c,v])=>c+" "+fmt(v)).join("、");
   const rec=(S.settings.rec||[]).map(r=>(r.note||r.cat)+"（"+(r.type==="inc"?"收入":"支出")+"，"+r.cat+"）"+fmt(r.amount)+" 每月 "+r.day+" 日").join("、");
   return "你是「日日帳」App 裡的記帳助理。用繁體中文（台灣用語）回答，口氣像朋友，簡潔直接。\n"+
     "今天是 "+todayStr()+"（星期"+WEEK[d.getDay()]+"）。"+(S.settings.since?"帳本從 "+S.settings.since+" 開始有紀錄。":"")+"金額都是新台幣。\n"+
     "支出分類："+names("exp")+"\n收入分類："+names("inc")+"\n支付方式："+ACCTS.map(a=>a[0]).join("、")+"\n"+
-    "每月預算："+(B?"NT$"+fmt(B):"未設定")+"\n分類預算："+(cb||"未設定")+"\n固定收支（App 每月自動記）："+(rec||"沒有")+"\n\n"+
+    "每月預算（每個月共用同一個設定）："+(B?"NT$"+fmt(B):"未設定")+"\n"+(R?"本月現況（首頁顯示的數字）：每天可花 NT$"+fmt(R.per)+"（預算扣掉本月固定支出後，平均分到今天到月底共 "+R.dl+" 天），今天已花 "+fmt(R.today)+"，今天"+(R.left<0?"超支 "+fmt(-R.left):"還能花 "+fmt(R.left))+"\n":"")+"分類預算："+(cb||"未設定")+"\n固定收支（App 每月自動記）："+(rec||"沒有")+"\n\n"+
     "工具：\n"+
     "- query_ledger：查帳。任何和金額、次數、日期有關的回答都要先查，不可以猜或編。\n"+
     "- month_report：畫出某個月的月報卡（支出、結餘、日均、預算進度、月底預估、每日累積支出曲線、分類和上月比較、平日週末、常買的東西、最大筆），並回傳同樣的數字。\n"+
@@ -4006,6 +4030,10 @@ function chatPre(){
     "**為什麼**：2 到 3 點，說明數字背後的原因，例如多出來的錢是哪幾筆、哪個習慣累積起來最多；需要細節就用 query_ledger 查明細，不要重複卡片上的總數。\n"+
     "**下個月這樣做**：2 到 3 點，每點都要有具體的次數或金額，以及大約能省多少（例如「飲料一週少買 2 杯，一個月省約 NT$400」）。如果建議和預算有關，最後再用 propose_budget 讓使用者一鍵套用。\n"+
     "不要再另外畫分類圖。\n"+
+    "預估會超支時：重點是接下來每天只能花多少（daily_limit 的 per_day_from_today，和首頁同一個數字），並說今天還能花多少；不要提出跟目前一樣的預算。預算本來就訂得太低（連固定支出都不夠）才用 propose_budget 提新數字。\n"+
+    "問「還能花多少」「今天能花多少」：直接用上面「本月現況」的數字，不要自己另外算，才會和首頁一致。沒設預算就說還沒設，可以幫他訂一個。\n"+
+    "比較月份：帳本開始之前沒有資料，不是花 0。上個月不完整（complete 為 false）時不要說比上個月多或少幾 %，改說上個月只記了幾天。本月還沒過完，要跟上月同期比，不要拿上月整月比。\n"+
+    "你不能修改或刪除已經記的帳。使用者要改時，告訴他在明細點那一筆就能改、往左滑可以刪除；漏記的可以用 propose_entries 補。\n"+
     "找固定支出時：查最近六個月，用 group_by note 和 month 找出幾乎每個月都出現、金額接近的支出或收入（訂閱、月租、房租、保險、薪水），排除已經在固定收支裡的，用 propose_recurring 提出，day 用最常出現的那天。\n"+
     "格式：只用粗體和條列，不要用表格、標題或程式碼區塊；金額加千分位。卡片上已經列出的內容不用在文字裡重複。絕對不要輸出任何 HTML 標籤（例如 <br>、<b>），要換行就直接換行。";
 }
@@ -4052,22 +4080,23 @@ async function monthData(y,m){
   const days=isCur?t.getDate():future?0:dim;
   const E=cur.filter(ex), PE=prv.filter(ex), exp=sum(E), inc=sum(cur.filter(i=>i.type==="inc")), pexp=sum(PE);
   const cum=(L,n)=>{ const d=new Array(n).fill(0); L.forEach(i=>{ const x=+i.date.slice(8,10)-1; if(x>=0&&x<n) d[x]+=i.amount; }); let a=0; return d.map(v=>a+=v); };
-  const cc=cum(E,dim).slice(0,Math.max(1,days)), pc=pexp?cum(PE,pdim):[];
+  const cc=cum(E,dim).slice(0,Math.max(1,days)), pc=pexp&&recSpan(py,pm).full?cum(PE,pdim):[];
   // 本月還沒過完時，跟上個月「同一段日子」比才公平
-  const same=isCur?PE.filter(i=>+i.date.slice(8,10)<=days):PE, psame=sum(same);
+  const span=recSpan(y,m), pspan=recSpan(py,pm), pFull=pspan.full&&PE.length>0;
+  const same=isCur?PE.filter(i=>+i.date.slice(8,10)<=days):PE, psame=pFull?sum(same):0;
   const fixed=sum(E.filter(i=>i.rid)), pfixed=sum(PE.filter(i=>i.rid)), pj=projectMonth(y,m,E,PE,days), rate=pj.rate, prate=pj.prate, pending=isCur?pj.pending:0;
   const proj=isCur?pj.proj:exp;
   const by=L=>{ const o={}; L.forEach(i=>o[i.cat]=(o[i.cat]||0)+i.amount); return o; }, bc=by(E), pb=by(PE), ps=by(same), cb=S.settings.cb||{};
   const cats=[...new Set(Object.keys(bc).concat(Object.keys(pb)))].map(c=>({cat:c,amt:bc[c]||0,prev:pb[c]||0,same:ps[c]||0,budget:+cb[c]||0})).sort((a,b)=>b.amt-a.amt||b.prev-a.prev);
   // 平日、週末每天平均（不含固定收支）
   let we=0,wd=0,nwe=0,nwd=0;
-  for(let i=1;i<=days;i++){ const w=new Date(y,m-1,i).getDay(); if(w===0||w===6) nwe++; else nwd++; }
+  for(let i=span.d0;i<=days;i++){ const w=new Date(y,m-1,i).getDay(); if(w===0||w===6) nwe++; else nwd++; }
   E.forEach(i=>{ if(i.rid||+i.date.slice(8,10)>days) return; const w=new Date(i.date+"T00:00:00").getDay(); if(w===0||w===6) we+=i.amount; else wd+=i.amount; });
   // 常買：同樣的備註出現 3 次以上
   const nm={}; E.forEach(i=>{ if(i.rid) return; const n=(i.note||"").trim(); if(!n) return; const r=nm[n]||(nm[n]={note:n,cat:i.cat,count:0,amt:0}); r.count++; r.amt+=i.amount; });
   const habits=Object.values(nm).filter(r=>r.count>=3).sort((a,b)=>b.amt-a.amt).slice(0,4);
   const top=E.filter(i=>!i.rid).sort((a,b)=>b.amount-a.amount).slice(0,3);
-  return {y,m,py,pm,dim,pdim,days,isCur,exp,inc,pexp,psame,fixed,pfixed,rate,prate,pending,proj,budget:+S.settings.budget||0,cats,cc,pc,count:E.length,
+  return {y,m,py,pm,dim,pdim,days,isCur,exp,inc,pexp,psame,pFull,pdays:PE.length?pspan.n:0,d0:span.d0,room:isCur?dayRoom(cur,y,m):null,fixed,pfixed,rate,prate,pending,proj,budget:+S.settings.budget||0,cats,cc,pc,count:E.length,
     wdAvg:nwd?wd/nwd:0,weAvg:nwe?we/nwe:0,nwd,nwe,habits,top};
 }
 function reportSVG(d){
@@ -4090,19 +4119,20 @@ function reportSVG(d){
   return s+'</svg>';
 }
 function reportCard(d){
-  const c=el("div","c-card rp"), B=d.budget, net=d.inc-d.exp, dp=d.psame?Math.round((d.exp-d.psame)/d.psame*100):null, part=d.isCur&&d.days<d.dim;
+  const c=el("div","c-card rp"), B=d.budget, net=d.inc-d.exp, dp=d.pFull&&d.psame?Math.round((d.exp-d.psame)/d.psame*100):null, part=d.isCur&&d.days<d.dim;
   const sec=(title,aside)=>{ const x=el("div","rp-sec"), h=el("h6","",title); if(aside){ const a=el("span"); a.append(aside); h.append(a); } x.append(h); c.append(x); return x; };
-  const h=el("div","rp-h"); h.append(el("b","",(d.y!==now.getFullYear()?d.y+" 年 ":"")+d.m+" 月報告"),el("small","",d.isCur?d.m+"/1–"+d.m+"/"+d.days+"・還有 "+(d.dim-d.days)+" 天":d.m+"/1–"+d.m+"/"+d.dim)); c.append(h);
+  const h=el("div","rp-h"); h.append(el("b","",(d.y!==now.getFullYear()?d.y+" 年 ":"")+d.m+" 月報告"),el("small","",d.m+"/"+Math.min(d.d0,Math.max(1,d.days))+"–"+d.m+"/"+(d.isCur?d.days+"・還有 "+(d.dim-d.days)+" 天":d.dim))); c.append(h);
   if(!d.days&&!d.count){ c.append(el("p","rp-fc","這個月還沒有紀錄。")); return c; }
   // 三個重點數字
   const k=el("div","rp-k");
   const tile=(lab,val,sub,cls)=>{ const x=el("div","rp-t"); x.append(el("small","",lab),el("b","",val)); x.append(el("span","rp-s"+(cls?" "+cls:""),sub||" ")); k.append(x); };
-  tile("支出",fmt(d.exp),dp===null?"上月沒有紀錄":(part?"比同期 ":"比上月 ")+(dp>0?"▲":dp<0?"▼":"")+Math.abs(dp)+"%",dp>0?"up":dp<0?"down":"");
+  tile("支出",fmt(d.exp),dp!==null?(part?"比同期 ":"比上月 ")+(dp>0?"▲":dp<0?"▼":"")+Math.abs(dp)+"%":!d.pdays?"上月沒有紀錄":!d.pFull?"上月只記 "+d.pdays+" 天":"上月同期 0",dp>0?"up":dp<0?"down":"");
   tile("結餘",(net<0?"−":"+")+fmt(Math.abs(net)),"收入 "+fmt(d.inc),net<0?"up":"");
-  tile(d.fixed?"日常每天":"每天平均",fmt(d.rate),d.pexp?"上月 "+fmt(d.prate):d.count+" 筆");
+  tile(d.fixed?"日常每天":"每天平均",fmt(d.rate),d.pdays?"上月 "+fmt(d.prate):d.count+" 筆");
   c.append(k);
+  const short=!d.isCur&&d.d0>1;
   // 預算進度：花掉的 % 和時間過了幾 %
-  if(B){
+  if(B&&!short){
     const pp=d.exp/B, tp=d.days/d.dim, x=sec("預算",fmt(d.exp)+" / "+fmt(B)), bar=el("div","rp-bar"), f=el("i",pp>1?"over":pp-tp>.05?"ahead":""), tick=el("em");
     f.style.width=Math.min(100,pp*100)+"%"; tick.style.left=(tp*100)+"%"; bar.append(f); if(d.isCur) bar.append(tick); x.append(bar);
     const pl=el("div","rp-pl"), a=el("span"), b=el("span"); a.append("花了 ",el("b","",Math.round(pp*100)+"%")); if(d.isCur) b.append(el("i","tk"),"月過 ",el("b","",Math.round(tp*100)+"%")); pl.append(a,b); x.append(pl);
@@ -4110,31 +4140,38 @@ function reportCard(d){
   // 月底預估 / 結算
   const fc=el("p","rp-fc");
   if(part){ fc.append("照目前的速度，月底大約 ",el("b","","NT$"+fmt(d.proj)));
-    if(B){ const o=d.proj-B; fc.append("，"); fc.append(o>0?el("b","up","會超出 "+fmt(o)):el("b","down","還能剩 "+fmt(-o))); const left=d.dim-d.days, room=B-d.exp; if(left>0) fc.append(room>0?"。接下來每天花 "+fmt(room/left)+" 以內就不會超支":"。預算已經用完了"); }
-    else if(d.pexp) fc.append("，上個月是 NT$"+fmt(d.pexp));
+    if(B){ const o=d.proj-B; fc.append("，"); fc.append(o>0?el("b","up","會超出 "+fmt(o)):el("b","down","還能剩 "+fmt(-o))); }
+    else if(d.pFull) fc.append("，上個月是 NT$"+fmt(d.pexp));
     fc.append("。"); }
-  else if(B){ const o=d.exp-B; fc.append(o>0?el("b","up","超出預算 NT$"+fmt(o)):el("b","down","省下 NT$"+fmt(-o))); fc.append(d.pexp?"，上個月花了 NT$"+fmt(d.pexp)+"。":"。"); }
-  else if(d.pexp){ const o=d.exp-d.pexp; fc.append("比上個月",o>0?el("b","up","多花 NT$"+fmt(o)):el("b","down","少花 NT$"+fmt(-o)),"。"); }
+  else if(short) fc.append("帳本從 "+d.m+"/"+d.d0+" 開始，這個月只記了 "+(d.dim-d.d0+1)+" 天。");
+  else if(B){ const o=d.exp-B; fc.append(o>0?el("b","up","超出預算 NT$"+fmt(o)):el("b","down","省下 NT$"+fmt(-o))); fc.append(d.pFull?"，上個月花了 NT$"+fmt(d.pexp)+"。":"。"); }
+  else if(d.pFull){ const o=d.exp-d.pexp; fc.append("比上個月",o>0?el("b","up","多花 NT$"+fmt(o)):el("b","down","少花 NT$"+fmt(-o)),"。"); }
   if(fc.childNodes.length) c.append(fc);
+  // 每天可花：跟首頁「今天還能花」同一個算法；預估會超支時換成要守住預算的每日上限
+  if(B&&d.room){ const R=d.room, warn=d.proj>B||!R.per, x=el("div","rp-day"+(warn?" warn":""));
+    if(!R.per) x.append(el("small","","預算用完了"),el("b","","NT$0"));
+    else x.append(el("small","",warn?"每天只能花":"每天可花"),el("b","","NT$"+fmt(R.per)));
+    x.append(el("span","",R.left<0?"今天超支 "+fmt(-R.left):"今天還能花 "+fmt(R.left))); c.append(x); }
   // 累積支出曲線
   const cx=sec("每天累積",""); cx.insertAdjacentHTML("beforeend",reportSVG(d));
   const lg=el("div","rp-lg"), it=(cls,t)=>{ const sp=el("span"); sp.append(el("i",cls),t); lg.append(sp); };
   it("","本月"); if(d.isCur&&d.days<d.dim) it("f","預估"); if(d.pc.length) it("p","上月"); if(B) it("b","預算平均線"); cx.append(lg);
   // 分類和上月比較
-  const L=d.cats.filter(x=>x.amt>0||x.prev>0);
+  const L=d.cats.filter(x=>x.amt>0), cmp=d.pFull;
   if(L.length){
-    const show=L.slice(0,6), rest=L.slice(6), mx=Math.max(1,...show.map(x=>Math.max(x.amt,x.prev,x.budget))), lg=document.createDocumentFragment();
-    lg.append("▲▼ 比上月"+(part?"同期":"")+"　"); const t1=el("b","rp-tk","┃"); lg.append(t1,(part?"上月全月":"上月")); if(show.some(x=>x.budget)){ lg.append("　"); lg.append(el("b","rp-tk g","┃"),"預算"); }
+    const show=L.slice(0,6), rest=L.slice(6), mx=Math.max(1,...show.map(x=>Math.max(x.amt,cmp?x.prev:0,x.budget))), lg=document.createDocumentFragment();
+    if(cmp){ lg.append("▲▼ 比上月"+(part?"同期":"")+"　"); lg.append(el("b","rp-tk","┃"),(part?"上月全月":"上月")); }
+    if(show.some(x=>x.budget)){ if(cmp) lg.append("　"); lg.append(el("b","rp-tk g","┃"),"預算"); }
     const cs=sec("分類",lg);
     show.forEach(x=>{
       const r=el("div","rp-c"), mid=el("div"), nm=el("div","n",x.cat), tr=el("div","tr"), f=el("i"), col=catOf("exp",x.cat).color, over=x.budget&&x.amt>x.budget;
       if(d.exp) nm.append(el("small","",Math.round(x.amt/d.exp*100)+"%"));
       f.style.width=(x.amt/mx*100)+"%"; f.style.background=over?"var(--spend)":col; tr.append(f);
-      if(x.prev){ const e=el("em"); e.style.left=(x.prev/mx*100)+"%"; tr.append(e); }
+      if(cmp&&x.prev){ const e=el("em"); e.style.left=(x.prev/mx*100)+"%"; tr.append(e); }
       if(x.budget){ const u=el("u"); u.style.left=(x.budget/mx*100)+"%"; tr.append(u); }
       mid.append(nm,tr);
       const v=el("div","v"), df=x.amt-x.same; v.append(el("b","",fmt(x.amt)));
-      v.append(x.same||x.prev?el("small",df>0?"up":df<0?"down":"",df?(df>0?"▲":"▼")+fmt(Math.abs(df)):"持平"):el("small","","新的"));
+      if(cmp) v.append(x.same||x.prev?el("small",df>0?"up":df<0?"down":"",df?(df>0?"▲":"▼")+fmt(Math.abs(df)):"持平"):el("small","","新的"));
       r.append(catIcon("exp",x.cat),mid,v); cs.append(r);
     });
     if(rest.length){ const r=el("div","rp-c more"); r.append(el("span"),el("span","","其他 "+rest.length+" 類"),el("span","",fmt(sum(rest.map(x=>({amount:x.amt})))))); cs.append(r); }
@@ -4216,10 +4253,13 @@ function chatTools(bub){
         const r=x=>Math.round(x);
         return { month:y+"-"+p2(m), card_shows:"卡片已經畫出下面全部的數字和圖，文字不要再列一次，只寫原因和建議",
           days_elapsed:d.days, days_in_month:d.dim, is_current_month:d.isCur, count:d.count,
-          exp:d.exp, inc:d.inc, net:d.inc-d.exp, prev_month:{month:d.py+"-"+p2(d.pm),exp:d.pexp,same_period_exp:d.psame}, change_vs_same_period_pct:d.psame?r((d.exp-d.psame)/d.psame*100):null,
-          daily_avg_excl_recurring:r(d.rate), prev_daily_avg_excl_recurring:r(d.prate), budget:d.budget||null, budget_used_pct:d.budget?r(d.exp/d.budget*100):null, month_elapsed_pct:r(d.days/d.dim*100),
+          exp:d.exp, inc:d.inc, net:d.inc-d.exp, records_start:sinceDate()||null, recorded_days_this_month:Math.max(0,d.days-d.d0+1), month_complete:d.d0===1||d.isCur,
+          prev_month:{month:d.py+"-"+p2(d.pm),exp:d.pexp,recorded_days:d.pdays,complete:d.pFull,same_period_exp:d.pFull?d.psame:null,note:d.pFull?undefined:"上個月沒有完整紀錄（帳本從 records_start 才開始），不能拿來比較"},
+          change_vs_same_period_pct:d.pFull&&d.psame?r((d.exp-d.psame)/d.psame*100):null,
+          daily_avg_excl_recurring:r(d.rate), prev_daily_avg_excl_recurring:r(d.prate), budget:d.budget||null, budget_used_pct:d.budget&&(d.isCur||d.d0===1)?r(d.exp/d.budget*100):null, month_elapsed_pct:r(d.days/d.dim*100),
           projected_month_end:d.isCur?d.proj:null, recurring_exp:d.fixed, recurring_still_to_come:d.pending,
-          by_cat:d.cats.slice(0,12).map(x=>({cat:x.cat,amount:x.amt,prev_same_period:x.same,prev_whole_month:x.prev,budget:x.budget||null})),
+          daily_limit:d.room&&d.budget?{per_day_from_today:d.room.per,today_spent:d.room.today,today_left:d.room.left,days_left_incl_today:d.room.dl,how:"預算扣掉本月固定支出（含還沒扣的），剩下的平均分到今天到月底；跟首頁「今天還能花」同一個數字"}:null,
+          by_cat:d.cats.filter(x=>x.amt>0||(d.pFull&&x.prev>0)).slice(0,12).map(x=>({cat:x.cat,amount:x.amt,prev_same_period:d.pFull?x.same:null,prev_whole_month:d.pFull?x.prev:null,budget:x.budget||null})),
           weekday_daily_avg:r(d.wdAvg), weekend_daily_avg:r(d.weAvg),
           frequent:d.habits.map(x=>({note:x.note,cat:x.cat,count:x.count,total:x.amt})),
           biggest:d.top.map(i=>({date:i.date,note:i.note||"",cat:i.cat,amount:i.amount})) };
@@ -4270,11 +4310,12 @@ function chatTools(bub){
         return "卡片已顯示 "+rules.length+" 項，使用者還沒確認";
       } },
     { name:"propose_budget",
-      description:"提出預算建議：total 是每月總預算，by_cat 是各支出分類的預算。使用者確認後才套用。",
+      description:"提出新的預算數字：total 是每月總預算，by_cat 是各支出分類的預算，只放要改的。預算是每個月共用的設定，套用後之後每個月都用這個數字。跟目前一樣的數字不要提。使用者確認後才套用。",
       inputSchema:{type:"object",properties:{total:{type:"integer"},by_cat:{type:"array",items:{type:"object",properties:{cat:{type:"string"},amount:{type:"integer"}},required:["cat","amount"]}}}},
       execute(q){
-        const names=expNames(), tot=Math.round(+q.total||0), cats=(Array.isArray(q.by_cat)?q.by_cat:[]).filter(x=>x&&names.includes(x.cat)&&+x.amount>0).map(x=>({cat:x.cat,amount:Math.round(+x.amount)})).slice(0,20);
-        if(!(tot>0)&&!cats.length) throw new Error("沒有有效的預算");
+        const names=expNames(), cb0=S.settings.cb||{}, t0=Math.round(+q.total||0), tot=t0>0&&t0!==(+S.settings.budget||0)?t0:0;
+        const cats=(Array.isArray(q.by_cat)?q.by_cat:[]).filter(x=>x&&names.includes(x.cat)&&+x.amount>0).map(x=>({cat:x.cat,amount:Math.round(+x.amount)})).filter(x=>x.amount!==+cb0[x.cat]).slice(0,20);
+        if(!tot&&!cats.length) throw new Error(t0>0||(q.by_cat||[]).length?"跟目前的預算一模一樣，沒有東西要改，卡片沒有顯示。不要再提這個預算，直接告訴使用者接下來每天只能花多少（daily_limit）。":"沒有有效的預算");
         const c=el("div","c-card"); c.append(el("h5","","套用這份預算？"));
         if(tot>0){ const r=el("div","c-row"), t=el("div","t"); t.append(el("b","","每月總預算"),el("small","","目前 "+(S.settings.budget?"NT$"+fmt(S.settings.budget):"未設定"))); r.append(icon("wallet",PALETTE[4]),t,el("span","a","NT$"+fmt(tot))); c.append(r); }
         cats.forEach(x=>{ const r=el("div","c-row"), t=el("div","t"), cur=(S.settings.cb||{})[x.cat]; t.append(el("b","",x.cat),el("small","","目前 "+(cur?"NT$"+fmt(cur):"未設定"))); r.append(catIcon("exp",x.cat),t,el("span","a","NT$"+fmt(x.amount))); c.append(r); });
@@ -4319,7 +4360,8 @@ async function chatSend(text,img){
   const bub=chatBubble();
   CH.busy=true; CH.ctl=new AbortController(); chatSync();
   let hist=CH.msgs.slice(-12); while(hist.length&&hist[0].role!=="user") hist=hist.slice(1);
-  const input=hist.map((m,i)=>({role:m.role,content:i===0?chatPre()+"\n\n——\n\n"+m.content:m.content}));
+  let pre; try{ pre=chatPre(await chatItems()); }catch(e){ pre=chatPre(); }
+  const input=hist.map((m,i)=>({role:m.role,content:i===0?pre+"\n\n——\n\n"+m.content:m.content}));
   const opts={signal:CH.ctl.signal,modelTier:"default",tools:chatTools(bub),onText:({text})=>bub.set(text),cache:false};
   if(img) opts.images=[img];
   try{
@@ -4362,7 +4404,7 @@ document.addEventListener("keydown",e=>{ if(e.key==="Escape"&&!$("#chat").hidden
 function syncAIEntry(){ const on=!!AI.s; $("#aiBtn").hidden=!on; $("#aiReport").hidden=!on||!S.items.length; $("#aiRec").hidden=!on; }
 
 /* ---------- boot ---------- */
-const APP_VER="1.15.0";
+const APP_VER="1.16.0";
 $("#appVer").textContent="日日帳 v"+APP_VER;
 { const box=$("#accPick"), cur=document.documentElement.dataset.accent||"";
   ACCENTS.forEach(([a,n,c,c2])=>{ const b=el("button"); b.dataset.a=a; b.setAttribute("aria-pressed",a===cur); b.style.setProperty("--c",c); b.style.setProperty("--c2",c2); b.append(el("i"),el("span","",n));
@@ -4503,10 +4545,11 @@ try{ navigator.storage&&navigator.storage.persist&&navigator.storage.persist(); 
     if(e.target&&e.target.closest&&e.target.closest("#fab,input,textarea")) return;
     removeEventListener("click",warm,true);
     let r; try{ r=new SR(); r.lang="zh-TW"; }catch(_){ return; }
-    const stop=()=>{ try{ r.abort(); }catch(_){} };
+    // the app aborts this one before starting its own, so it never keeps the mic
+    const stop=()=>{ try{ r.abort(); }catch(_){} if(window.__srWarm===r) window.__srWarm=null; };
     r.onaudiostart=()=>{ try{ localStorage.setItem("rzo:sr","1"); }catch(_){} stop(); };
-    r.onerror=stop;
-    try{ r.start(); }catch(_){}
+    r.onerror=stop; r.onend=stop; window.__srWarm=r; setTimeout(stop,4000);
+    try{ r.start(); }catch(_){ stop(); }
   };
   addEventListener("click",warm,true);
 })();
