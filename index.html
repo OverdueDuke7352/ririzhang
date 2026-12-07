@@ -334,6 +334,9 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
 .rp-pl .tk{display:inline-block;width:2px;height:11px;margin-right:6px;border-radius:1px;background:var(--ink);vertical-align:-1px}
 .rp-fc{margin:10px 0 0;padding:9px 11px;border-radius:12px;background:var(--soft);font-size:14px;line-height:1.55}
 .rp-fc b{font-family:var(--f-num)}
+.vlogv{position:fixed;inset:max(16px,env(safe-area-inset-top)) 12px max(16px,env(safe-area-inset-bottom));z-index:999;display:flex;flex-direction:column;gap:8px;padding:14px;border-radius:18px;background:var(--surface);color:var(--ink);box-shadow:0 20px 60px -10px rgba(0,0,0,.4)}
+.vlogv small{font-size:11px;color:var(--muted);word-break:break-all}
+.vlogv pre{flex:1;margin:0;overflow:auto;font:12px/1.5 ui-monospace,Menlo,monospace;white-space:pre-wrap;background:var(--soft);border-radius:12px;padding:10px}
 .rp-day{display:flex;align-items:baseline;gap:8px;margin-top:8px;padding:10px 12px;border-radius:12px;background:color-mix(in srgb,var(--accent) 9%,var(--surface))}
 .rp-day small{font-size:13px;color:var(--muted);white-space:nowrap}
 .rp-day b{font-family:var(--f-num);font-size:22px;font-weight:700;color:var(--accent);white-space:nowrap}
@@ -2351,6 +2354,9 @@ const VO={hold:false,later:false,drain:false,aud:false,err:"",d:null,on:false,mo
       } });
   }catch(e){}
 })();
+/* 語音紀錄：在設定最下面的版本號連點 5 下可以看，用來查 iPhone 上語音到底卡在哪一步 */
+let VLT=0; const VLOG=(()=>{ try{ return JSON.parse(localStorage.getItem("rz:vlog")||"[]"); }catch(e){ return []; } })();
+function vlog(t){ const n=Date.now(); if(!VLT||n-VLT>60000) VLT=n; VLOG.push("+"+(n-VLT)+" "+t); if(VLOG.length>120) VLOG.splice(0,VLOG.length-120); try{ localStorage.setItem("rz:vlog",JSON.stringify(VLOG)); }catch(e){} }
 const vTxt=()=>VO.mode==="kb"?$("#vIn").value.trim():(VO.final+VO.part).trim();
 function vClear(){ clearTimeout(VO.silT); clearTimeout(VO.maxT); clearTimeout(VO.talkT); }
 function vDraw(talk){
@@ -2370,7 +2376,7 @@ function vListen(){
   clearTimeout(VO.maxT); VO.maxT=setTimeout(()=>vDone(),90000); vArm();
 }
 function vOpen(){
-  VO.retried=false; Object.assign(VO,{on:true,final:"",part:"",listening:false,closing:false,drain:false,later:false,aud:false,err:"",mode:"",base:"",restarts:0}); vClear();
+  VO.retried=false; Object.assign(VO,{sp:false,audT:0,on:true,final:"",part:"",listening:false,closing:false,drain:false,later:false,aud:false,err:"",mode:"",base:"",restarts:0}); vClear();
   $("#vTip").textContent="放開送出 · 滑到 ✕ 取消";
   if(AI.busy&&AI.ctl){ AI.stopQ=true; AI.ctl.abort(); }
   const v=$("#voice"); v.className="voice"; v.hidden=false; v.style.transform=""; v.style.opacity="";
@@ -2400,9 +2406,9 @@ const V_ERR={"not-allowed":"沒有麥克風或語音辨識權限，先改用打�
   "audio-capture":"麥克風正被其他 App 使用，先改用打字","language-not-supported":"這台裝置不支援中文語音辨識，先改用打字",not_granted:"沒有語音權限，先改用打字"};
 function startVoice(){
   if(VO.on) return;
-  vOpen();
+  vOpen(); VLT=Date.now(); vlog("=== v"+APP_VER+(IOS?" iOS":"")+(navigator.standalone?" app":"")+(SRX.dead?" dead":"")+(VO.d?" dictation":SR?" sr":" no-sr"));
   if(VO.d){ VO.mode="d"; return dStart(); }
-  if(SR&&!VO.srBad){
+  if(SR&&!VO.srBad&&!(IOS&&SRX.dead)){
     VO.mode="sr";
     try{ srStart(); }catch(e){ VO.srBad=true; VO.rec=null; vKb(); }
     return;
@@ -2426,24 +2432,41 @@ function vRetry(){
    所以 iPhone 上：每次都建新的辨識器、開始前說「請說」、放開時不 stop/abort，等它講完自己結束；按住期間結束了就再說一次「請說」接著聽。
    其他平台照舊：放開時 stop 收最後幾個字，再 abort 確定麥克風放掉。 */
 const IOS=/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1);
-const SRX={r:null,h:null,busy:0,deaf:0};
+const SRX={r:null,h:null,busy:0,deaf:0,dead:(()=>{ try{ return sessionStorage.getItem("rz:srdead")==="1"; }catch(e){ return false; } })()};
+function srDead(){ SRX.dead=true; vlog("marked dead"); try{ sessionStorage.setItem("rz:srdead","1"); }catch(e){} }
+// iPhone bug: the mic is on, sound is coming in, but the recognizer never reports speech. Held 2 s with no speech = stuck.
+const vDeaf=()=>IOS&&VO.mode==="sr"&&VO.aud&&!VO.sp&&!vTxt()&&Date.now()-VO.audT>2000;
 function srCue(fn){
   const ss=window.speechSynthesis; let done=false, t=0; const go=()=>{ if(done) return; done=true; clearTimeout(t); fn(); };
-  if(!ss||!window.SpeechSynthesisUtterance) return go();
-  t=setTimeout(go,1800);
-  try{ ss.cancel(); const u=new SpeechSynthesisUtterance("請說"); u.lang="zh-TW"; u.rate=1.3; u.volume=.6; u.onend=go; u.onerror=go; ss.speak(u); }catch(e){ go(); }
+  if(!ss||!window.SpeechSynthesisUtterance){ vlog("cue none"); return go(); }
+  t=setTimeout(()=>{ vlog("cue timeout"); go(); },1800);
+  try{ if(ss.speaking||ss.pending) ss.cancel(); const u=new SpeechSynthesisUtterance("請說"); u.lang="zh-TW"; u.rate=1.3; u.volume=.7;
+    u.onstart=()=>vlog("cue start"); u.onend=()=>{ vlog("cue end"); go(); }; u.onerror=e=>{ vlog("cue error "+(e&&e.error)); go(); }; ss.speak(u); vlog("cue speak"); }catch(e){ vlog("cue throw"); go(); }
+}
+if(IOS&&window.speechSynthesis&&window.SpeechSynthesisUtterance){
+  const un=()=>{ if(VO.on) return; removeEventListener("touchend",un,true); removeEventListener("click",un,true);
+    try{ const u=new SpeechSynthesisUtterance(" "); u.volume=0; speechSynthesis.speak(u); vlog("tts unlock"); }catch(e){} };
+  addEventListener("touchend",un,true); addEventListener("click",un,true);
 }
 function srNew(){
   const r=new SR(); r.lang="zh-TW"; r.interimResults=true; r.continuous=!IOS; r.maxAlternatives=1;
   const me=f=>e=>{ if(SRX.r===r&&SRX.h) f(SRX.h,e); };
   r.onstart=me(h=>h.start()); r.onaudiostart=me(h=>h.audio()); r.onresult=me((h,e)=>h.result(e)); r.onerror=me((h,e)=>h.error(e));
+  const n=SRX.n=(SRX.n||0)+1; vlog("sr#"+n+" new cont="+r.continuous);
+  if(r.addEventListener){
+  ["start","audiostart","soundstart","speechstart","speechend","soundend","audioend"].forEach(k=>r.addEventListener(k,()=>vlog("sr#"+n+" "+k)));
+  r.addEventListener("speechstart",()=>{ if(SRX.r===r) VO.sp=true; });
+  r.addEventListener("result",e=>{ let t=""; for(let i=0;i<e.results.length;i++) t+=e.results[i][0].transcript; vlog("sr#"+n+" result "+t.length+"字"); });
+  r.addEventListener("error",e=>vlog("sr#"+n+" error "+e.error));
+  r.addEventListener("end",()=>vlog("sr#"+n+" end"));
+  }
   r.onend=()=>{ r._rzEnd=true; if(r._fin) r._fin(); if(SRX.r===r){ SRX.r=null; if(SRX.h) SRX.h.end(); } };
   return r;
 }
 function srDrop(r){ if(!IOS) try{ r.abort(); }catch(e){} r.onstart=r.onaudiostart=r.onresult=r.onerror=null; setTimeout(()=>{ r.onend=null; },0); if(SRX.r===r) SRX.r=null; }
 // soft: stop() first so the last words still arrive, then abort; hard: abort now
 function srFree(r,soft){
-  if(!r) return Promise.resolve();
+  if(!r) return Promise.resolve(); vlog("free "+(soft?"soft":"hard")+(r._rzEnd?" (ended)":""));
   if(r._rzEnd){ srDrop(r); return Promise.resolve(); }
   if(!soft&&SRX.r===r) SRX.r=null;
   SRX.busy++;
@@ -2461,9 +2484,9 @@ function srStart(fresh){
   VO.base=VO.final+VO.part; VO.final=VO.base; VO.part="";
   const h={
     start(){ if(VO.rec!==tok) return; started=true; vListen(); },
-    audio(){ if(VO.rec!==tok) return; started=true; VO.aud=true; vListen(); },
+    audio(){ if(VO.rec!==tok) return; started=true; if(!VO.aud) VO.audT=Date.now(); VO.aud=true; vListen(); },
     // results that arrive while stopping are the last words: keep them
-    result(e){ if((VO.closing&&!VO.drain)||VO.rec!==tok) return; started=true; SRX.deaf=0; let f="",p=""; for(let i=0;i<e.results.length;i++){ const x=e.results[i]; if(x.isFinal) f+=x[0].transcript; else p+=x[0].transcript; } VO.final=VO.base+f; VO.part=p; vDraw(true); },
+    result(e){ if((VO.closing&&!VO.drain)||VO.rec!==tok) return; started=true; SRX.deaf=0; VO.sp=true; let f="",p=""; for(let i=0;i<e.results.length;i++){ const x=e.results[i]; if(x.isFinal) f+=x[0].transcript; else p+=x[0].transcript; } VO.final=VO.base+f; VO.part=p; vDraw(true); },
     error(e){
       if(VO.rec!==tok) return; VO.err=e.error||"";
       if(!V_ERR[e.error]) return;
@@ -2515,7 +2538,8 @@ function vEnd(reason){
 function vNo(){
   if(!VO.on) return;
   // iPhone: the mic was on twice in a row but nothing came back — the recognizer is stuck, so offer the keyboard's own dictation
-  if(VO.mode==="sr"&&IOS&&VO.aud&&!vTxt()&&++SRX.deaf>=2){ SRX.deaf=0; vStopEngine(); vKb(); return toast("語音辨識沒有反應，請按鍵盤上的麥克風說",4500); }
+  vlog("no text"+(VO.aud?"":" (no audio)"));
+  if(VO.mode==="sr"&&IOS&&VO.aud&&!vTxt()&&++SRX.deaf>=2){ SRX.deaf=0; srDead(); vStopEngine(); vKb(); return toast("語音辨識沒有反應，請按鍵盤上的麥克風說",4500); }
   VO.closing=true; vClear(); vStopEngine();
   const t=$("#vText"); $("#voice").classList.remove("listen","talk","think");
   if(VO.mode==="kb"){ const i=$("#vIn"); $("#vText").hidden=true; i.hidden=false; i.style.animation="shake .4s"; setTimeout(()=>{ i.style.animation=""; VO.closing=false; },420); return; }
@@ -2610,6 +2634,8 @@ function localParse(raw){
 $("#vX").onclick=vCancel;
 $("#vOk").onclick=()=>{ if(VO.closing) return; vDone(); };
 $("#vIn").addEventListener("input",()=>{ $("#vIn").style.animation=""; });
+// the tap that follows lifting the finger lands on the overlay; it must not take the keyboard away from the input
+$("#voice").addEventListener("mousedown",e=>{ if(VO.mode==="kb"&&!e.target.closest("#vIn,button")) e.preventDefault(); });
 document.addEventListener("visibilitychange",()=>{ if(!document.hidden) return; if(VO.on&&VO.mode!=="kb") vCancel(); else if(SRX.r) srFree(SRX.r,false); });
 addEventListener("pagehide",()=>{ if(SRX.r) srFree(SRX.r,false); });
 
@@ -3167,8 +3193,10 @@ $("#delBtn").onclick=()=>{
     const cancel=up&&overX(x,y);
     held=false; VO.hold=false; eat=true; clearTimeout(upT); setTimeout(()=>{ eat=false; },500);
     $("#voice").classList.remove("hold"); $("#vX").classList.remove("arm");
-    if(!VO.on||VO.mode==="kb") return true;
+    if(VO.on&&VO.mode==="kb"&&!cancel){ $("#vIn").focus(); return true; }
+    if(!VO.on||VO.mode==="kb"){ if(cancel) vCancel(); return true; }
     if(cancel) vCancel();
+    else if(vDeaf()){ vlog("deaf on release"); srDead(); VO.rec=null; srFree(SRX.r,false); vKb(); toast("iPhone 的語音辨識卡住了，請按鍵盤上的麥克風說",5000); }
     // lifting the finger counts as a tap, so a start refused during the hold can run now
     else if(VO.later) vRetry();
     else vDone();
@@ -3192,7 +3220,8 @@ $("#delBtn").onclick=()=>{
   addEventListener("touchend",e=>{ if(!held||!touch||e.touches.length) return; const p=e.changedTouches[0]; release(p?p.clientX:0,p?p.clientY:0,!!p); },true);
   addEventListener("touchcancel",e=>{ if(held&&touch&&!e.touches.length) release(0,0,false); },true);
   fab.addEventListener("contextmenu",e=>e.preventDefault());
-  fab.addEventListener("click",()=>{ if(eat){ eat=false; return; } reset(); openSheet(null); });
+  fab.addEventListener("mousedown",e=>{ if(VO.on&&VO.mode==="kb") e.preventDefault(); });
+  fab.addEventListener("click",()=>{ if(eat){ eat=false; if(VO.on&&VO.mode==="kb") $("#vIn").focus(); return; } reset(); openSheet(null); });
 }
 $("#closeSheet").onclick=closeSheet; $("#scrim").onclick=closeSheet;
 document.addEventListener("keydown",e=>{
@@ -4418,8 +4447,12 @@ document.addEventListener("keydown",e=>{ if(e.key==="Escape"&&!$("#chat").hidden
 function syncAIEntry(){ const on=!!AI.s; $("#aiBtn").hidden=!on; $("#aiReport").hidden=!on||!S.items.length; $("#aiRec").hidden=!on; }
 
 /* ---------- boot ---------- */
-const APP_VER="1.16.1";
+const APP_VER="1.16.2";
 $("#appVer").textContent="日日帳 v"+APP_VER;
+{ let n=0, t=0; $("#appVer").addEventListener("click",()=>{ clearTimeout(t); t=setTimeout(()=>{ n=0; },700); if(++n<5) return; n=0;
+    const o=el("div","vlogv"), pre=el("pre","",VLOG.length?VLOG.join("\n"):"（沒有紀錄）"), bar=el("div","c-act"), cp=el("button","btn ghost","複製"), cl=el("button","btn","關閉");
+    cp.onclick=()=>{ try{ navigator.clipboard.writeText(navigator.userAgent+"\n"+VLOG.join("\n")).then(()=>toast("已複製")); }catch(e){} };
+    cl.onclick=()=>o.remove(); bar.append(cp,cl); o.append(el("small","",navigator.userAgent),pre,bar); document.body.append(o); }); }
 { const box=$("#accPick"), cur=document.documentElement.dataset.accent||"";
   ACCENTS.forEach(([a,n,c,c2])=>{ const b=el("button"); b.dataset.a=a; b.setAttribute("aria-pressed",a===cur); b.style.setProperty("--c",c); b.style.setProperty("--c2",c2); b.append(el("i"),el("span","",n));
     b.onclick=()=>{ setAccent(a); try{ localStorage.setItem("ririzhang:accent",a); }catch(e){} syncLens(false); $("#sumAcc").textContent=n; }; box.append(b); }); }
