@@ -1925,11 +1925,11 @@ function renderCal(){
       sb.onclick=()=>{ ZS.open=!ZS.open; drawZp(); };
       Z.append(zb,sb);
     }
-    const zc=zeroInMonth(S.y,S.m,K).count, st=streakNow();
+    const zc=zeroInMonth(S.y,S.m,K).count, cur=streakNow(), st=Math.max(cur,zeroAll().best);
     if(!zc) ZS.mode=false;
     const zb=Z.querySelector('[data-k="zero"]'), sb=Z.querySelector('[data-k="streak"]');
     countTo(zb.querySelector(".n"),zc); countTo(sb.querySelector(".n"),st);
-    zb.setAttribute("aria-pressed",ZS.mode); sb.querySelector("svg").classList.toggle("flame",st>0);
+    zb.setAttribute("aria-pressed",ZS.mode); sb.querySelector("svg").classList.toggle("flame",cur>0);
     drawZp();
   } else { Z.replaceChildren(); ZS.mode=false; ZS.open=false; drawZp(); }
   C.classList.toggle("zmode",ZS.mode);
@@ -4025,7 +4025,7 @@ document.addEventListener("keydown",e=>{ if(e.key==="Escape"&&!$("#chat").hidden
 function syncAIEntry(){ const on=!!AI.s; $("#aiBtn").hidden=!on; $("#aiReport").hidden=!on||!S.items.length; $("#aiRec").hidden=!on; }
 
 /* ---------- boot ---------- */
-const APP_VER="1.20.0";
+const APP_VER="1.20.1";
 $("#appVer").textContent="日日帳 v"+APP_VER;
 try{ ["rz:vlog","rzo:sr","ririzhang:siri"].forEach(k=>localStorage.removeItem(k)); sessionStorage.removeItem("rz:srdead"); }catch(e){}
 { const box=$("#accPick"), cur=document.documentElement.dataset.accent||"";
