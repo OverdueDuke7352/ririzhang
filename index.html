@@ -784,7 +784,8 @@ html[data-v="set"] .hero{display:none}
 .zs b span{font-family:var(--f-body);font-size:13px;font-weight:500;margin-left:3px}
 .flame{animation:flick 1.5s ease-in-out infinite;transform-origin:50% 85%}
 @keyframes flick{0%,100%{transform:scale(1) rotate(-3deg)}50%{transform:scale(1.08,1.14) rotate(3deg)}}
-.cell .zst{width:11px;height:11px;fill:var(--gold);animation:pop .5s var(--spring) both,glint 2.8s ease-in-out .6s infinite}
+.cell .zst{display:none;position:absolute;top:4px;right:4px;width:10px;height:10px;fill:var(--gold)}
+.cal.zmode .cell .zst{display:block}
 .cal.anim .cell .zst{animation-delay:calc(var(--i) * 12ms + .25s),.8s}
 @keyframes glint{0%,100%{transform:scale(1)}50%{transform:scale(1.3)}}
 
@@ -1602,14 +1603,13 @@ function applyRecurring(){
   });
 }
 
-/* ---------- zero-spend ---------- */
+/* ---------- 沒超支 / since ---------- */
 function sinceDate(){
   let s=S.settings.since||null;
   knownItems().forEach(i=>{ if(i.date&&(!s||i.date<s)) s=i.date; });
   if(s&&s!==S.settings.since&&S.setLoaded){ S.settings.since=s; setTimeout(()=>Store.saveSettings(S.settings).catch(()=>{}),0); }
   return s;
 }
-function spentSet(items){ return new Set(items.filter(i=>i.type!=="inc").map(i=>i.date)); }
 function liveKeys(){ return new Set(Object.keys(H.docs).concat(mkey(S.y,S.m))); }
 function loadOld(){
   if(ZS.old||ZS.busy) return; ZS.busy=true;
@@ -1618,18 +1618,37 @@ function loadOld(){
 }
 function knownItems(){ const lk=liveKeys(); return (ZS.old||[]).filter(i=>!lk.has(keyOf(i.date))).concat(histItems().filter(i=>keyOf(i.date)!==mkey(S.y,S.m)),S.items); }
 function coverFrom(){ if(ZS.old) return ""; const [py,pm]=prevOf(now.getFullYear(),now.getMonth()+1); return py+"-"+p2(pm)+"-01"; }
+/* 沒超支：那天記的一般花費（不含固定、分期、攤到月底的）沒超過那天的「每天可花」。
+   每天可花跟首頁同一套算法，把那天當成「今天」用當時的帳重算；今天的結果就是首頁的數字。沒設預算就不算 */
+function keptDays(items){
+  const B=+S.settings.budget||0, since=sinceDate(), td=todayStr(); if(!B||!since) return null;
+  const by={}; items.forEach(i=>{ if(i.type==="inc"||!i.date) return; (by[keyOf(i.date)]=by[keyOf(i.date)]||[]).push(i); });
+  const out=new Map(), tdd=+td.slice(8,10), cy=+td.slice(0,4), cm=+td.slice(5,7); let y=+since.slice(0,4), m=+since.slice(5,7);
+  while(y<cy||(y===cy&&m<=cm)){
+    const k=mkey(y,m), dim=new Date(y,m,0).getDate(), cur=y===cy&&m===cm, day=new Array(dim+1).fill(0), spr=new Array(dim+1).fill(0); let fixed=0, total=0;
+    (by[k]||[]).forEach(i=>{ const d=+i.date.slice(8,10); if(i.rid||i.inst) fixed+=i.amount; else { total+=i.amount; if(i.spread) spr[d]+=i.amount; else day[d]+=i.amount; } });
+    if(cur) (S.settings.rec||[]).forEach(r=>{ if(r.type==="inc"||(r.from&&k<r.from)) return; if(Math.min(r.day,dim)>tdd) fixed+=r.amount; });
+    let before=0;
+    for(let d=1;d<=dim;d++){
+      const ds=y+"-"+p2(m)+"-"+p2(d); if(ds>td) break;
+      if(ds>=since){ const b=ds===td?total-day[d]-spr[d]:before, per=Math.max(0,Math.round((B-fixed-b-spr[d])/(dim-d+1))); out.set(ds,{ok:day[d]<=per,per,spent:day[d]}); }
+      before+=day[d]+spr[d];
+    }
+    if(++m>12){ m=1; y++; }
+  }
+  return out;
+}
 function streakNow(){
-  const since=sinceDate(); if(!since) return 0;
-  const spent=spentSet(knownItems()), lim=coverFrom(), td=todayStr(); if(spent.has(td)) return 0;
+  const K=keptDays(knownItems()); if(!K) return 0;
+  const lim=coverFrom(), td=todayStr(), t=K.get(td); if(t&&!t.ok) return 0;
   let n=0; const d=new Date(); d.setDate(d.getDate()-1);
-  for(let k=0;k<4000;k++){ const ds=dstr(d); if(ds<since||ds<lim||spent.has(ds)) break; n++; d.setDate(d.getDate()-1); }
+  for(let k=0;k<4000;k++){ const ds=dstr(d), x=K.get(ds); if(!x||!x.ok||ds<lim) break; n++; d.setDate(d.getDate()-1); }
   return n;
 }
 function zeroAll(){
-  const since=sinceDate(), spent=spentSet(knownItems()), td=todayStr(); let best=0,run=0,total=0;
-  if(!since) return {best,total};
-  const d=new Date(+since.slice(0,4),+since.slice(5,7)-1,+since.slice(8,10));
-  for(let k=0;k<4000;k++){ const ds=dstr(d); if(ds>=td) break; if(spent.has(ds)) run=0; else { total++; run++; if(run>best) best=run; } d.setDate(d.getDate()+1); }
+  const K=keptDays(knownItems()), td=todayStr(); let best=0,run=0,total=0;
+  if(!K) return {best,total};
+  [...K.keys()].sort().forEach(ds=>{ if(ds>=td) return; if(K.get(ds).ok){ total++; run++; if(run>best) best=run; } else run=0; });
   return {best,total};
 }
 function drawZp(){
@@ -1637,9 +1656,9 @@ function drawZp(){
   if(sb) sb.setAttribute("aria-expanded",ZS.open);
   P.classList.toggle("on",ZS.open);
   if(!ZS.open){ ZS.sig=""; return; }
-  const since=sinceDate()||todayStr(), spent=spentSet(knownItems()), td=todayStr(), cur=streakNow(), all=zeroAll();
+  const K=keptDays(knownItems())||new Map(), td=todayStr(), cur=streakNow(), all=zeroAll();
   const days=[]; const d=new Date(); d.setDate(d.getDate()-13);
-  for(let k=0;k<14;k++){ const ds=dstr(d); days.push([ds,d.getDay(),ds===td?"t":ds<since?"n":spent.has(ds)?"s":"z"]); d.setDate(d.getDate()+1); }
+  for(let k=0;k<14;k++){ const ds=dstr(d); const x=K.get(ds); days.push([ds,d.getDay(),ds===td?"t":!x?"n":x.ok?"z":"s"]); d.setDate(d.getDate()+1); }
   const sig=[cur,all.best,all.total,days.map(x=>x[2]).join("")].join("|");
   if(sig===ZS.sig) return; const first=!ZS.sig; ZS.sig=sig;
   const c=el("div","zp-c"), h=el("div","zp-h");
@@ -1649,16 +1668,14 @@ function drawZp(){
   const g=el("div","zp-d");
   days.forEach(([ds,w,st],k)=>{ const x=el("span","dd "+st), i=el("i"); x.style.setProperty("--i",k);
     if(st==="z") i.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.3-4.1 5.9-.8z"/></svg>';
-    x.setAttribute("aria-label",+ds.slice(5,7)+"/"+(+ds.slice(8))+(st==="z"?" 零花費":st==="s"?" 有支出":""));
+    x.setAttribute("aria-label",+ds.slice(5,7)+"/"+(+ds.slice(8))+(st==="z"?" 沒超支":st==="s"?" 超支":""));
     x.append(i,el("small","",WEEK[w])); g.append(x); });
   c.append(h,g); P.firstElementChild.replaceChildren(c);
 }
-function zeroInMonth(y,m,items){
-  const since=sinceDate(); if(!since) return {count:0,best:0,any:false};
-  const spent=spentSet(items), td=todayStr(), dim=new Date(y,m,0).getDate();
-  let count=0,best=0,run=0,any=false;
-  for(let d=1;d<=dim;d++){ const ds=y+"-"+p2(m)+"-"+p2(d); if(ds<since||ds>=td){ run=0; continue; } any=true;
-    if(spent.has(ds)) run=0; else { count++; run++; best=Math.max(best,run); } }
+function zeroInMonth(y,m,K){
+  const td=todayStr(), dim=new Date(y,m,0).getDate(); let count=0,best=0,run=0,any=false; if(!K) return {count,best,any};
+  for(let d=1;d<=dim;d++){ const ds=y+"-"+p2(m)+"-"+p2(d), x=K.get(ds); if(!x||ds>=td){ run=0; continue; } any=true;
+    if(x.ok){ count++; run++; best=Math.max(best,run); } else run=0; }
   return {count,best,any};
 }
 
@@ -1879,36 +1896,36 @@ function renderCal(){
   const first=new Date(S.y,S.m-1,1).getDay(), daysIn=new Date(S.y,S.m,0).getDate();
   const per={}; S.items.forEach(i=>{ if(i.type!=="inc") per[i.date]=(per[i.date]||0)+i.amount; });
   const max=Math.max(0,...Object.values(per));
-  const since=S.loaded?sinceDate():null, td=todayStr();
+  const since=S.loaded?sinceDate():null, td=todayStr(), K=S.loaded?keptDays(knownItems()):null;
   if(!S.selDay||S.selDay.slice(0,7)!==S.y+"-"+p2(S.m)) S.selDay = isCurMonth()?todayStr():S.y+"-"+p2(S.m)+"-01";
   for(let i=0;i<first;i++) g.append(document.createElement("span"));
   for(let d=1;d<=daysIn;d++){
-    const ds=S.y+"-"+p2(S.m)+"-"+p2(d), v=per[ds]||0, zero=since&&!v&&ds>=since&&ds<td;
+    const ds=S.y+"-"+p2(S.m)+"-"+p2(d), v=per[ds]||0, kx=K&&ds<td?K.get(ds):null, zero=!!(kx&&kx.ok);
     const c=document.createElement("button"); c.className="cell"; c.dataset.d=ds; c.style.setProperty("--i",d);
     if(v){ c.dataset.h=1; c.style.setProperty("--h", Math.round(10+28*v/max)); }
     if(ds===td) c.classList.add("today");
     if(zero) c.classList.add("z");
     if(ds===S.selDay) c.classList.add("sel");
-    c.innerHTML='<span class="dn">'+d+'</span><span class="dv">'+(v?(v>=10000?(v/1000).toFixed(0)+"k":fmt(v)):zero?'<svg class="zst" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.3-4.1 5.9-.8z"/></svg>':"&nbsp;")+'</span>';
-    c.setAttribute("aria-label",(S.m)+"月"+d+"日"+(v?" 支出 "+fmt(v):zero?" 零花費":""));
+    c.innerHTML='<span class="dn">'+d+'</span><span class="dv">'+(v?(v>=10000?(v/1000).toFixed(0)+"k":fmt(v)):"&nbsp;")+'</span>'+(zero?'<svg class="zst" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.3-4.1 5.9-.8z"/></svg>':"");
+    c.setAttribute("aria-label",(S.m)+"月"+d+"日"+(v?" 支出 "+fmt(v):"")+(kx?kx.ok?" 沒超支":" 超支":""));
     c.onclick=()=>{ S.selDay=ds; renderCal(); };
     g.append(c);
   }
   C.append(w,g);
   const Z=$("#zstat");
-  if(since&&since<td&&S.loaded){
+  if(K&&since<td){
     loadOld();
     if(S.anim||!Z.childElementCount){
       Z.replaceChildren(); Z.classList.toggle("anim",S.anim);
       const card=(k,ic,ci,label)=>{ const z=el("button","zs"); z.dataset.k=k; z.append(icon(ic,PALETTE[ci]));
         const t=el("div"), b=el("b"); b.append(el("span","n","0"),el("span","","天")); t.append(el("small","",label),b); z.append(t); return z; };
-      const zb=card("zero","star",5,"零花費"), sb=card("streak","flame",0,"連續");
-      zb.onclick=()=>{ if(!ZS.mode&&!zeroInMonth(S.y,S.m,S.items).count){ zb.classList.remove("no"); void zb.offsetWidth; zb.classList.add("no"); return; }
+      const zb=card("zero","star",5,"沒超支"), sb=card("streak","flame",0,"連續");
+      zb.onclick=()=>{ if(!ZS.mode&&!zeroInMonth(S.y,S.m,keptDays(knownItems())).count){ zb.classList.remove("no"); void zb.offsetWidth; zb.classList.add("no"); return; }
         ZS.mode=!ZS.mode; renderCal(); };
       sb.onclick=()=>{ ZS.open=!ZS.open; drawZp(); };
       Z.append(zb,sb);
     }
-    const zc=zeroInMonth(S.y,S.m,S.items).count, st=streakNow();
+    const zc=zeroInMonth(S.y,S.m,K).count, st=streakNow();
     if(!zc) ZS.mode=false;
     const zb=Z.querySelector('[data-k="zero"]'), sb=Z.querySelector('[data-k="streak"]');
     countTo(zb.querySelector(".n"),zc); countTo(sb.querySelector(".n"),st);
@@ -2322,8 +2339,8 @@ async function buildRecap(y,m){
   const pd={}; exps.forEach(i=>pd[i.date]=(pd[i.date]||0)+i.amount);
   const bd=Object.entries(pd).sort((a,b)=>b[1]-a[1])[0], bdd=new Date(bd[0]+"T00:00:00");
   out.push({bg:"#6B2A6E",art:{icon:"calendar"},k:"花最多的一天",title:(bdd.getMonth()+1)+"/"+bdd.getDate()+" 週"+WEEK[bdd.getDay()],pre:"NT$",num:bd[1]});
-  const z=zeroInMonth(y,m,items), B=S.settings.budget||0;
-  if(z.any) out.push({bg:"#6A4A0C",art:{icon:"star"},k:"零花費日",num:z.count,unit:"天",
+  const B=S.settings.budget||0, z=zeroInMonth(y,m,B?keptDays(knownItems().filter(i=>keyOf(i.date)!==mkey(y,m)).concat(items)):null);
+  if(z.any) out.push({bg:"#6A4A0C",art:{icon:"star"},k:"沒超支",num:z.count,unit:"天",
     sub:["最長連續 "+z.best+" 天",B?"預算用了 "+Math.round(total/B*100)+"%":null].filter(Boolean).join(" · ")});
   else if(B) out.push({bg:"#6A4A0C",art:{icon:"wallet"},k:"預算",num:Math.round(total/B*100),unit:"%",sub:"NT$"+fmt(total)+" / "+fmt(B)});
   return out;
@@ -4008,7 +4025,7 @@ document.addEventListener("keydown",e=>{ if(e.key==="Escape"&&!$("#chat").hidden
 function syncAIEntry(){ const on=!!AI.s; $("#aiBtn").hidden=!on; $("#aiReport").hidden=!on||!S.items.length; $("#aiRec").hidden=!on; }
 
 /* ---------- boot ---------- */
-const APP_VER="1.19.1";
+const APP_VER="1.20.0";
 $("#appVer").textContent="日日帳 v"+APP_VER;
 try{ ["rz:vlog","rzo:sr","ririzhang:siri"].forEach(k=>localStorage.removeItem(k)); sessionStorage.removeItem("rz:srdead"); }catch(e){}
 { const box=$("#accPick"), cur=document.documentElement.dataset.accent||"";
