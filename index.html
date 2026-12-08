@@ -475,6 +475,12 @@ html[data-v="set"] .hero{display:none}
 .tr-c{display:grid;gap:12px}
 .tr-lent{margin:10px 4px 0;font-size:13px;color:var(--muted)}
 .tr-copy{margin-top:12px}
+.due-c .ic{width:34px;height:34px;border-radius:var(--r-sm);flex:none}
+.due-c .ic svg{width:18px;height:18px}
+.rec-sum{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:6px}
+.rec-sum>div{background:var(--soft);border-radius:var(--r-sm);padding:9px 12px}
+.rec-sum small{display:block;font-size:13px;color:var(--muted)}
+.rec-sum b{font-family:var(--f-num);font-size:17px}
 .dt-h{display:flex;justify-content:space-between;align-items:baseline;margin:0 4px 10px;color:var(--muted);font-size:13px}
 .dt-h b{font-family:var(--f-num);font-size:26px;color:var(--ink)}
 .bars rect.b{transform-box:fill-box;transform-origin:bottom;animation:grow .7s var(--ease) both;animation-delay:calc(var(--i) * 14ms);transition:opacity .15s}
@@ -1265,6 +1271,7 @@ button.p-row{width:100%;text-align:left}
 
   <div id="views">
     <main id="view-list" class="stage">
+      <div id="dueCard"></div>
       <div id="oweCard"></div>
       <form class="magic" id="magic" hidden autocomplete="off">
         <svg class="spk" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M11 2.5l2.3 6.2 6.2 2.3-6.2 2.3L11 19.5l-2.3-6.2L2.5 11l6.2-2.3z"/><path fill="currentColor" d="M19 15l.9 2.6 2.6.9-2.6.9-.9 2.6-.9-2.6-2.6-.9 2.6-.9z"/></svg>
@@ -2006,7 +2013,7 @@ function recapBanner(y,m,items){
 function seenRecap(k){ try{ return localStorage.getItem("ririzhang:recap:"+k)==="1"; }catch(e){ return !!seenRecap.mem[k]; } }
 seenRecap.mem={};
 function renderTop(){
-  renderOweCard();
+  renderOweCard(); renderDue();
   const q=$("#quick"), list=isCurMonth()?quickList():[];
   const qs=list.map(i=>i.cat+"|"+i.note+"|"+i.amount).join(",");
   if(q.dataset.sig===qs) return; q.dataset.sig=qs;
@@ -2309,6 +2316,8 @@ function renderSettings(){
   const bi=$("#budgetIn"); if(document.activeElement!==bi) bi.value=S.settings.budget||"";
   renderMb();
   const rules=S.settings.rec||[], rc=$("#recCard"); $("#recWrap").hidden=!rules.length&&!AI.s; rc.replaceChildren();
+  { const y=recYear(); if(y){ const s=el("div","rec-sum"), a=el("div"), c=el("div");
+      a.append(el("small","","固定支出每月約"),el("b","","NT$"+fmt(y/12))); c.append(el("small","","一年約"),el("b","","NT$"+fmt(y))); s.append(a,c); rc.append(s); } }
   rules.forEach((r,i)=>{
     const row=el("div","acct"+(r.off?" paused":"")); row.style.animation="fadeUp .4s var(--ease) both "+(i*50)+"ms";
     const t=el("span"); t.append(el("div","",r.note||r.cat)); const sub=el("small","",(r.off?"已暫停 · ":"")+recLabel(r)+" · "+(r.acct||"現金")); sub.style.cssText="display:block;color:var(--muted);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis"; t.append(sub);
@@ -3473,6 +3482,28 @@ function syncOwe(item){
   } else if(live&&!live.done) oweDel(id);
 }
 function oweOnly(who,a,note,date){ return owePut({id:"o"+uid(),who,amount:a,note,date,ts:Date.now(),done:0,src:"",del:0}); }
+/* 即將扣款：每月、每週的提前 3 天，每年的提前 14 天（金額通常比較大） */
+function dueSoon(){
+  const td=todayStr();
+  return (S.settings.rec||[]).filter(r=>r.type!=="inc"&&!r.off).map(r=>{ const d=recNext(r); return d?{r,d,n:daysBetween(td,d)}:null; })
+    .filter(x=>x&&x.n>=1&&x.n<=(recFq(x.r)==="y"?14:3)).sort((a,b)=>a.n-b.n);
+}
+const dueWhen=n=>n===1?"明天":n===2?"後天":n+" 天後";
+function renderDue(){
+  const box=$("#dueCard"), L=isCurMonth()&&S.setLoaded?dueSoon():[], tot=L.reduce((s,x)=>s+x.r.amount,0);
+  const sig=L.map(x=>x.r.id+x.d+x.r.amount+(x.r.note||x.r.cat)).join("|");
+  if(box.dataset.sig===sig) return; box.dataset.sig=sig; box.replaceChildren();
+  if(!L.length) return;
+  const f=L[0], b=el("button","owe-c due-c"), t=el("div","t");
+  t.append(el("small","",L.length>1?"即將扣款 "+L.length+" 筆":dueWhen(f.n)+"扣款"),el("b","",(L.length>1?"":(f.r.note||f.r.cat)+" ")+"NT$"+fmt(tot)));
+  b.append(icon("repeat",PALETTE[6]),t); b.insertAdjacentHTML("beforeend",CHEV);
+  b.onclick=()=>openPanel("即將扣款",pb=>{ const c=el("div","p-card");
+    dueSoon().forEach(x=>{ const ct=catOf("exp",x.r.cat), r=el("div","p-row"), tt=el("div","t"); tt.append(el("b","",x.r.note||x.r.cat),el("small","",dueWhen(x.n)+" "+md(x.d)+" · "+recLabel(x.r)+" · "+(x.r.acct||"現金"))); r.append(icon(ct.icon,ct.color),tt,el("span","a",fmt(x.r.amount))); c.append(r); });
+    pb.append(c); });
+  box.append(b);
+}
+/* 固定支出換算：每月 ×12、每週 ×52、每年 ×1 */
+function recYear(){ return (S.settings.rec||[]).filter(r=>r.type!=="inc"&&!r.off).reduce((s,r)=>s+r.amount*(recFq(r)==="w"?52:recFq(r)==="y"?1:12),0); }
 function renderOweCard(){
   const box=$("#oweCard"), L=owesOpen(), tot=oweSum(L);
   const names=[...new Set(L.map(o=>o.who))], sig=tot+"|"+names.join(",");
@@ -4614,7 +4645,7 @@ document.addEventListener("keydown",e=>{ if(e.key==="Escape"&&!$("#chat").hidden
 function syncAIEntry(){ const on=!!AI.s; $("#aiBtn").hidden=!on; $("#aiReport").hidden=!on||!S.items.length; $("#aiRec").hidden=!on; }
 
 /* ---------- boot ---------- */
-const APP_VER="1.32.0";
+const APP_VER="1.33.0";
 $("#appVer").textContent="日日帳 v"+APP_VER;
 try{ ["rz:vlog","rzo:sr","ririzhang:siri"].forEach(k=>localStorage.removeItem(k)); sessionStorage.removeItem("rz:srdead"); }catch(e){}
 { const box=$("#accPick"), cur=document.documentElement.dataset.accent||"";
