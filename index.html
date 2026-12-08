@@ -312,6 +312,7 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
 .c-txt{font-size:15px;line-height:1.7;word-break:break-word}
 .c-txt p{margin:0 0 8px}.c-txt ul{margin:0 0 8px;padding-left:1.25em}.c-txt li{margin:3px 0}.c-txt>:last-child{margin-bottom:0}
 .c-txt .c-err{color:var(--spend)}
+.c-retry{margin-top:8px;padding:0 18px;min-height:44px;border-radius:999px;background:var(--surface);border:1px solid var(--line);color:var(--ink);font-weight:600;font-size:15px}
 .v-dots{display:inline-flex;gap:7px}
 .v-dots i{width:9px;height:9px;border-radius:50%;background:#fff;opacity:.35;animation:vdot 1.2s infinite;animation-delay:calc(var(--d) * 160ms)}
 @keyframes vdot{30%{opacity:1;transform:translateY(-5px)}}
@@ -475,7 +476,8 @@ html[data-v="set"] .hero{display:none}
 .acct+.acct{border-top:1px solid var(--line)}
 .acct .ic{width:36px;height:36px;border-radius:var(--r-sm)}
 .acct .ic svg{width:18px;height:18px}
-.acct span{flex:1}
+.acct span{flex:1}.acct .ic{flex:none}.acct>span:not(.ic){min-width:0}
+.acct .ra{text-align:right;flex:none}.acct .ra small{display:block;font-size:13px;color:var(--muted);margin-top:2px}
 .acct b{font-family:var(--f-num);font-weight:600}
 
 /* settings */
@@ -912,6 +914,8 @@ html[data-v="set"] .hero{display:none}
 .isch .t small{color:var(--muted);font-size:13px;margin-left:6px;font-family:var(--f-num)}
 .isch .a{font-family:var(--f-num);font-weight:600}
 .isch.paid .t,.isch.paid .a{color:var(--muted)}
+.isch .st{flex:none;font-style:normal;font-size:11px;font-weight:600;line-height:20px;padding:0 8px;border-radius:999px;background:var(--soft);color:var(--muted)}
+.isch .st.nx{background:color-mix(in srgb,var(--gold) 26%,var(--surface));color:var(--ink)}
 .i-empty{padding:18px 6px;text-align:center;color:var(--muted);font-size:15px;line-height:1.6}
 .inst-r{width:100%;text-align:left}.inst-r>.ic{flex:none}.inst-r:active{opacity:.7}
 .inst-t{flex:1;min-width:0}
@@ -1590,6 +1594,20 @@ function quickList(){
 }
 
 /* ---------- recurring ---------- */
+function recNext(r){
+  const t=new Date(), td=t.getDate(); let y=t.getFullYear(), m=t.getMonth()+1;
+  for(let n=0;n<36;n++){
+    const k=mkey(y,m), dim=new Date(y,m,0).getDate(), day=Math.min(r.day,dim);
+    if(!(r.from&&k<r.from)&&!(n===0&&day<=td)) return y+"-"+p2(m)+"-"+p2(day);
+    m++; if(m>12){ m=1; y++; }
+  }
+  return null;
+}
+function recNextLabel(r){
+  const d=recNext(r); if(!d) return "";
+  const t=new Date(), tm=new Date(t.getFullYear(),t.getMonth(),t.getDate()+1), tmr=tm.getFullYear()+"-"+p2(tm.getMonth()+1)+"-"+p2(tm.getDate());
+  return "下次 "+(d===tmr?"明天":(+d.slice(5,7))+"/"+(+d.slice(8,10)));
+}
 function applyRecurring(){
   if(!H.ready||!S.setLoaded) return;
   const rules=S.settings.rec||[]; if(!rules.length) return;
@@ -1707,11 +1725,11 @@ function flyCoin(from){
   an.onfinish=()=>{ c.remove(); const h=$(".h-total"); h.classList.remove("bump"); void h.offsetWidth; h.classList.add("bump"); };
 }
 let snackT;
-function snack(msg,undo){
-  const s=$("#snack"); $("#snackT").textContent=msg;
+function snack(msg,undo,label,ms){
+  const s=$("#snack"); $("#snackT").textContent=msg; $("#snackB").textContent=label||"復原";
   $("#snackB").onclick=()=>{ s.classList.remove("on"); clearTimeout(snackT); undo(); };
   s.classList.remove("on"); void s.offsetWidth; s.classList.add("on");
-  clearTimeout(snackT); snackT=setTimeout(()=>s.classList.remove("on"),4200);
+  clearTimeout(snackT); snackT=setTimeout(()=>s.classList.remove("on"),ms||4200);
 }
 
 /* ---------- render ---------- */
@@ -2041,8 +2059,8 @@ function renderSettings(){
   const rules=S.settings.rec||[], rc=$("#recCard"); $("#recWrap").hidden=!rules.length&&!AI.s; rc.replaceChildren();
   rules.forEach((r,i)=>{
     const row=el("div","acct"); row.style.animation="fadeUp .4s var(--ease) both "+(i*50)+"ms";
-    const t=el("span"); t.append(el("div","",r.note||r.cat)); const sub=el("small","","每月 "+r.day+" 日 · "+(r.acct||"現金")); sub.style.cssText="color:var(--muted);font-size:12px"; t.append(sub);
-    const a=el("b","",(r.type==="inc"?"+":"−")+fmt(r.amount)); if(r.type==="inc") a.style.color="var(--inc)";
+    const t=el("span"); t.append(el("div","",r.note||r.cat)); const sub=el("small","","每月 "+r.day+" 日 · "+(r.acct||"現金")); sub.style.cssText="color:var(--muted);font-size:13px"; t.append(sub);
+    const a=el("div","ra"), av=el("b","",(r.type==="inc"?"+":"−")+fmt(r.amount)); if(r.type==="inc") av.style.color="var(--inc)"; a.append(av); const nx=recNextLabel(r); if(nx) a.append(el("small","",nx));
     const x=el("button","ai-x"); x.setAttribute("aria-label","停止 "+(r.note||r.cat)); x.innerHTML='<svg width="12" height="12" viewBox="0 0 20 20" fill="none"><path d="m5 5 10 10M15 5 5 15" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>';
     x.onclick=()=>{ S.settings.rec=rules.filter(z=>z.id!==r.id); saveSettings(); };
     const c=catOf(r.type,r.cat); row.append(icon(c.icon,c.color),t,a,x); rc.append(row);
@@ -2135,9 +2153,9 @@ async function runAI(text,img,src){
     if(["not_granted","sampling_disabled","capability_disabled","capability_removed","not_declared"].includes(c)){ AI.s=null; $("#magic").hidden=true; }
     else if(c==="cancelled"){}
     else if(c==="invalid_json"||c==="empty_completion"||c==="refused") magicNo();
-    else if(c==="offline") toast("沒有網路"); else if(c==="bad_key") toast("API 金鑰無效"); else if(c==="rate_limited") toast("請稍後再試");
+    else if(c==="bad_key") toast("API 金鑰無效，請到「設定 › AI」檢查",3200);
     else if(c==="image_rejected"||c==="images_unavailable") toast("無法讀取這張照片");
-    else toast("暫時無法辨識");
+    else { AI.errMsg=c==="offline"?"沒有網路":c==="rate_limited"?"請求太多，請稍後再試":"暫時無法辨識"; res=-2; }
   }finally{
     AI.busy=false; AI.ctl=null;
     if(AI.thumb){ URL.revokeObjectURL(AI.thumb); AI.thumb=null; }
@@ -2179,7 +2197,8 @@ function renderAI(){
     act.append(cl,ok); box.append(act);
   }
 }
-$("#magic").addEventListener("submit",e=>{ e.preventDefault(); if(AI.busy){ AI.stopQ=true; AI.ctl&&AI.ctl.abort(); return; } const v=$("#aiIn").value.trim(); if(v) runAI(v); });
+async function aiTry(v){ if(await runAI(v)===-2) snack(AI.errMsg,()=>aiTry(v),"重試",6000); }
+$("#magic").addEventListener("submit",e=>{ e.preventDefault(); if(AI.busy){ AI.stopQ=true; AI.ctl&&AI.ctl.abort(); return; } const v=$("#aiIn").value.trim(); if(v) aiTry(v); });
 $("#aiIn").addEventListener("input",syncMagic);
 async function shrink(f){
   try{
@@ -2194,8 +2213,10 @@ async function runImages(files){
   files=[...files].filter(f=>f&&String(f.type).startsWith("image/")).slice(0,10);
   if(!files.length||!AI.s||!AI.img||AI.busy) return;
   AI.qTotal=files.length; AI.stopQ=false;
-  for(let i=0;i<files.length&&!AI.stopQ&&AI.s;i++){ AI.qIdx=i+1; await runAI("",await shrink(files[i])); }
+  const bad=[];
+  for(let i=0;i<files.length&&!AI.stopQ&&AI.s;i++){ AI.qIdx=i+1; const im=await shrink(files[i]); if(await runAI("",im)===-2) bad.push(im); }
   AI.qTotal=0; AI.qIdx=0;
+  if(bad.length) snack(AI.errMsg+(bad.length>1?"（"+bad.length+" 張）":""),()=>runImages(bad),"重試",6000);
 }
 $("#camBtn").onclick=()=>$("#camIn").click();
 $("#picBtn").onclick=()=>$("#picIn").click();
@@ -3126,7 +3147,8 @@ function drawInstOne(b,p){
   for(let j=1;j<=p.n;j++){ const d=instDate(p.s,j), paid=d<=td, r=el("div","isch"+(paid?" paid":"")+(j===st.k+1?" now":"")), dot=el("span","dot"), t=el("div","t");
     if(paid) dot.innerHTML=CHECK_SVG;
     t.append("第 "+j+" 期",el("small","",d.slice(0,4)+"/"+md(d)));
-    r.append(dot,t,el("span","a",fmt(instAmt(st.T,p.n,j)))); c.append(r); }
+    const tag=paid?el("em","st","已付"):j===st.k+1?el("em","st nx","下一期"):null;
+    r.append(dot,t); if(tag) r.append(tag); r.append(el("span","a",fmt(instAmt(st.T,p.n,j)))); c.append(r); }
   b.append(c);
   const btns=el("div","p-btns"), back=el("button","btn ghost","返回"), ed=el("button","btn ghost","編輯"), del=el("button","btn wipe","刪除");
   back.onclick=()=>{ IP.view=null; $("#pTitle").textContent="分期付款"; redrawPanel(true,true); };
@@ -3849,7 +3871,7 @@ function chatBubble(){
   return { el:m, cards, keep:[],
     set(t){ t=t||""; if(t===last) return; last=t; txt.replaceChildren(mdNode(t)); if(CH.busy&&!t) txt.append(dots); chatScroll(true); },
     end(){ if(!last) txt.replaceChildren(); },
-    err(msg){ txt.replaceChildren(el("p","c-err",msg)); } };
+    err(msg,retry){ const p=el("p","c-err",msg); txt.replaceChildren(p); if(retry){ const b=el("button","c-retry","重試"); b.type="button"; b.onclick=retry; txt.append(b); } } };
 }
 let chatStick=true;
 function chatScroll(soft){ const l=$("#cList"); if(soft&&!chatStick) return; requestAnimationFrame(()=>{ l.scrollTop=l.scrollHeight; }); }
@@ -4006,7 +4028,8 @@ async function chatSend(text,img){
     CH.msgs.push(msg);
   }catch(e){
     const c=e&&e.code;
-    bub.err(c==="cancelled"?"已停止":c==="rate_limited"?"請求太多，請稍後再試":c==="offline"?"沒有網路":c==="bad_key"?"API 金鑰無效，請到「設定 › AI」檢查":c==="not_granted"?"AI 還沒設定好":"AI 暫時無法回應"+(c?"（"+c+"）":""));
+    const again=["cancelled","bad_key","not_granted"].includes(c)?null:()=>{ if(CH.busy) return; const u=bub.el.previousElementSibling; bub.el.remove(); if(u&&u.classList.contains("u")) u.remove(); chatSend(text,img); };
+    bub.err(c==="cancelled"?"已停止":c==="rate_limited"?"請求太多，請稍後再試":c==="offline"?"沒有網路":c==="bad_key"?"API 金鑰無效，請到「設定 › AI」檢查":c==="not_granted"?"AI 還沒設定好":"AI 暫時無法回應"+(c?"（"+c+"）":""),again);
     CH.msgs.pop();
   }finally{ CH.busy=false; CH.ctl=null; chatSync(); saveChat(); }
 }
@@ -4039,7 +4062,7 @@ document.addEventListener("keydown",e=>{ if(e.key==="Escape"&&!$("#chat").hidden
 function syncAIEntry(){ const on=!!AI.s; $("#aiBtn").hidden=!on; $("#aiReport").hidden=!on||!S.items.length; $("#aiRec").hidden=!on; }
 
 /* ---------- boot ---------- */
-const APP_VER="1.21.0";
+const APP_VER="1.22.0";
 $("#appVer").textContent="日日帳 v"+APP_VER;
 try{ ["rz:vlog","rzo:sr","ririzhang:siri"].forEach(k=>localStorage.removeItem(k)); sessionStorage.removeItem("rz:srdead"); }catch(e){}
 { const box=$("#accPick"), cur=document.documentElement.dataset.accent||"";
