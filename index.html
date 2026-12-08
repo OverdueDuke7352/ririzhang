@@ -479,6 +479,9 @@ html[data-v="set"] .hero{display:none}
 .acct span{flex:1}.acct .ic{flex:none}.acct>span:not(.ic){min-width:0}
 .acct .ra{text-align:right;flex:none}.acct .ra small{display:block;font-size:13px;color:var(--muted);margin-top:2px}
 .acct b{font-family:var(--f-num);font-weight:600}
+.acct.paused>.ic,.acct.paused>span,.acct.paused>.ra{opacity:.45;transition:opacity .3s}
+.ai-x.pz{margin-right:-6px}
+.ai-x.pz[aria-pressed="true"]{color:var(--accent)}
 
 /* settings */
 .lbl{font-size:13px;color:var(--muted);margin-bottom:8px;display:block}
@@ -1330,11 +1333,12 @@ button.p-row{width:100%;text-align:left}
       <button class="xc" id="fTrip" aria-pressed="false" hidden></button>
       <button class="xc" id="fOwe" aria-pressed="false"></button>
       <button class="xc" id="fInst" aria-pressed="false"></button>
-      <button class="xc" id="fRep" aria-pressed="false"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 3l3 3-3 3"/><path d="M4 11V9a3 3 0 0 1 3-3h13"/><path d="M7 21l-3-3 3-3"/><path d="M20 13v2a3 3 0 0 1-3 3H4"/></svg><span>每月</span></button>
+      <button class="xc" id="fRep" aria-pressed="false"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 3l3 3-3 3"/><path d="M4 11V9a3 3 0 0 1 3-3h13"/><path d="M7 21l-3-3 3-3"/><path d="M20 13v2a3 3 0 0 1-3 3H4"/></svg><span>重複</span></button>
       <button class="xc" id="fSpr" aria-pressed="false" hidden><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg><span>攤到月底</span></button>
     </div>
     <div class="xbox" id="oweBox"><div></div></div>
     <div class="xbox" id="instBox"><div></div></div>
+    <div class="xbox" id="repBox"><div></div></div>
     <button class="lnk" id="fLines"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2Z"/><path d="M9 8h6M9 12h6"/></svg><b>品項</b><span id="fLinesN"></span><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button>
     <div class="pad" id="pad">
       <button>7</button><button>8</button><button>9</button><button class="op" data-k="⌫" aria-label="刪除一位"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5h11v14H9l-6-7z"/><path d="m12 9 5 6M17 9l-5 6"/></svg></button>
@@ -1643,11 +1647,31 @@ function quickList(){
 }
 
 /* ---------- recurring ---------- */
+/* 固定收支規則：fq 沒寫是每月（day 日），"w" 每週（wd 星期幾，0 是週日），"y" 每年（mon 月 day 日）。
+   off：暫停中，不自動記也不先從預算扣。fd：從這天起才算（新增每週/每年、換週期、恢復時設） */
+const WD="日一二三四五六";
+const recFq=r=>r&&(r.fq==="w"||r.fq==="y")?r.fq:"m";
+function recShape(fq,ds){ const y=+ds.slice(0,4), m=+ds.slice(5,7), d=+ds.slice(8,10); return {fq,day:d,wd:new Date(y,m-1,d).getDay(),mon:m}; }
+function recId(r,ds){ const f=recFq(r); return "r"+r.id+"-"+ds.slice(0,4)+(f==="y"?"":ds.slice(5,7)+(f==="w"?ds.slice(8,10):"")); }
+function recLabel(r){ const f=recFq(r); return f==="w"?"每週"+WD[+r.wd||0]:f==="y"?"每年 "+(+r.mon||1)+"/"+r.day:"每月 "+r.day+" 日"; }
+function recWord(fq,ds){ return fq==="w"?"每週"+WD[recShape(fq,ds).wd]:fq==="y"?"每年":"每月"; }
+/* 這條規則在 y 年 m 月會記在哪幾天 */
+function recDays(r,y,m){
+  if(!r||r.off) return [];
+  if(r.from&&mkey(y,m)<r.from) return [];
+  const dim=new Date(y,m,0).getDate(), f=recFq(r); let ds=[];
+  if(f==="w"){ const first=new Date(y,m-1,1).getDay(); for(let d=1+((+r.wd||0)-first+7)%7;d<=dim;d+=7) ds.push(d); }
+  else if(f==="y"){ if(+r.mon===m) ds.push(Math.min(r.day,dim)); }
+  else ds.push(Math.min(r.day,dim));
+  if(r.fd) ds=ds.filter(d=>y+"-"+p2(m)+"-"+p2(d)>=r.fd);
+  return ds;
+}
 function recNext(r){
+  if(!r||r.off) return null;
   const t=new Date(), td=t.getDate(); let y=t.getFullYear(), m=t.getMonth()+1;
-  for(let n=0;n<36;n++){
-    const k=mkey(y,m), dim=new Date(y,m,0).getDate(), day=Math.min(r.day,dim);
-    if(!(r.from&&k<r.from)&&!(n===0&&day<=td)) return y+"-"+p2(m)+"-"+p2(day);
+  for(let n=0;n<40;n++){
+    const d=recDays(r,y,m).find(d=>n>0||d>td);
+    if(d) return y+"-"+p2(m)+"-"+p2(d);
     m++; if(m>12){ m=1; y++; }
   }
   return null;
@@ -1662,15 +1686,14 @@ function applyRecurring(){
   const rules=S.settings.rec||[]; if(!rules.length) return;
   const t=new Date(), cy=t.getFullYear(), cm=t.getMonth()+1, [py,pm]=prevOf(cy,cm);
   [[cy,cm,true],[py,pm,false]].forEach(([y,m,cur])=>{
-    const k=mkey(y,m), items=(H.docs[k]&&H.docs[k].items)||{}, dim=new Date(y,m,0).getDate();
-    rules.forEach(r=>{
-      if(r.from&&k<r.from) return;
-      const day=Math.min(r.day,dim); if(cur&&day>t.getDate()) return;
-      const id="r"+r.id+"-"+y+p2(m);
+    const k=mkey(y,m), items=(H.docs[k]&&H.docs[k].items)||{};
+    rules.forEach(r=>recDays(r,y,m).forEach(day=>{
+      if(cur&&day>t.getDate()) return;
+      const ds=y+"-"+p2(m)+"-"+p2(day), id=recId(r,ds);
       if(items[id]||recDone.has(id)) return;
       recDone.add(id);
-      addItem({id,type:r.type,amount:r.amount,cat:r.cat,acct:r.acct||"現金",date:y+"-"+p2(m)+"-"+p2(day),note:r.note||"",ts:new Date(y,m-1,day,9).getTime(),rid:r.id});
-    });
+      addItem({id,type:r.type,amount:r.amount,cat:r.cat,acct:r.acct||"現金",date:ds,note:r.note||"",ts:new Date(y,m-1,day,9).getTime(),rid:r.id});
+    }));
   });
 }
 
@@ -1698,7 +1721,7 @@ function keptDays(items){
   while(y<cy||(y===cy&&m<=cm)){
     const k=mkey(y,m), dim=new Date(y,m,0).getDate(), cur=y===cy&&m===cm, day=new Array(dim+1).fill(0), spr=new Array(dim+1).fill(0); let fixed=0, total=0;
     (by[k]||[]).forEach(i=>{ const d=+i.date.slice(8,10); if(i.rid||i.inst) fixed+=i.amount; else { total+=i.amount; if(i.spread) spr[d]+=i.amount; else day[d]+=i.amount; } });
-    if(cur) (S.settings.rec||[]).forEach(r=>{ if(r.type==="inc"||(r.from&&k<r.from)) return; if(Math.min(r.day,dim)>tdd) fixed+=r.amount; });
+    if(cur) (S.settings.rec||[]).forEach(r=>{ if(r.type!=="inc") recDays(r,y,m).forEach(d=>{ if(d>tdd) fixed+=r.amount; }); });
     let before=0;
     for(let d=1;d<=dim;d++){
       const ds=y+"-"+p2(m)+"-"+p2(d); if(ds>td) break;
@@ -2145,7 +2168,7 @@ function setSums(){
   const B=S.settings.budget||0, cb=Object.keys(S.settings.cb||{}).length, rc=(S.settings.rec||[]).length, c=S.settings.cats;
   $("#sumBudget").textContent=B?"NT$"+fmt(B):"未設定";
   $("#sumCb").textContent=cb?cb+" 個分類":"未設定";
-  $("#sumRec").textContent=rc+" 筆";
+  { const off=(S.settings.rec||[]).filter(r=>r.off).length; $("#sumRec").textContent=rc+" 筆"+(off?" · "+off+" 暫停":""); }
   $("#sumAccts").textContent=accts().length+" 種";
   $("#sumCats").textContent="支出 "+c.exp.length+" · 收入 "+c.inc.length;
   const a=ACCENTS.find(x=>x[0]===(document.documentElement.dataset.accent||"")); $("#sumAcc").textContent=a?a[1]:"";
@@ -2156,12 +2179,14 @@ function renderSettings(){
   const bi=$("#budgetIn"); if(document.activeElement!==bi) bi.value=S.settings.budget||"";
   const rules=S.settings.rec||[], rc=$("#recCard"); $("#recWrap").hidden=!rules.length&&!AI.s; rc.replaceChildren();
   rules.forEach((r,i)=>{
-    const row=el("div","acct"); row.style.animation="fadeUp .4s var(--ease) both "+(i*50)+"ms";
-    const t=el("span"); t.append(el("div","",r.note||r.cat)); const sub=el("small","","每月 "+r.day+" 日 · "+(r.acct||"現金")); sub.style.cssText="color:var(--muted);font-size:13px"; t.append(sub);
-    const a=el("div","ra"), av=el("b","",(r.type==="inc"?"+":"−")+fmt(r.amount)); if(r.type==="inc") av.style.color="var(--inc)"; a.append(av); const nx=recNextLabel(r); if(nx) a.append(el("small","",nx));
+    const row=el("div","acct"+(r.off?" paused":"")); row.style.animation="fadeUp .4s var(--ease) both "+(i*50)+"ms";
+    const t=el("span"); t.append(el("div","",r.note||r.cat)); const sub=el("small","",(r.off?"已暫停 · ":"")+recLabel(r)+" · "+(r.acct||"現金")); sub.style.cssText="display:block;color:var(--muted);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis"; t.append(sub);
+    const a=el("div","ra"), av=el("b","",(r.type==="inc"?"+":"−")+fmt(r.amount)); if(r.type==="inc") av.style.color="var(--inc)"; a.append(av); const nx=r.off?"":recNextLabel(r); if(nx) a.append(el("small","",nx));
+    const pz=el("button","ai-x pz"); pz.setAttribute("aria-label",(r.off?"恢復 ":"暫停 ")+(r.note||r.cat)); pz.setAttribute("aria-pressed",!!r.off); pz.innerHTML=r.off?PLAY_SVG:PAUSE_SVG;
+    pz.onclick=()=>recPause(r.id);
     const x=el("button","ai-x"); x.setAttribute("aria-label","停止 "+(r.note||r.cat)); x.innerHTML='<svg width="12" height="12" viewBox="0 0 20 20" fill="none"><path d="m5 5 10 10M15 5 5 15" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>';
-    x.onclick=()=>{ S.settings.rec=rules.filter(z=>z.id!==r.id); saveSettings(); };
-    const c=catOf(r.type,r.cat); row.append(icon(c.icon,c.color),t,a,x); rc.append(row);
+    x.onclick=()=>recDel(r.id);
+    const c=catOf(r.type,r.cat); row.append(icon(c.icon,c.color),t,a,pz,x); rc.append(row);
   });
   renderAccts();
   setSeg($("#catSeg"),S.catType);
@@ -2223,6 +2248,19 @@ async function acctRename(o,n){
     for(const [k,d] of Object.entries(all)){ const up={}; itemsOf(d).forEach(i=>{ if(i.acct===o) up[i.id]=Object.assign({},i,{acct:n}); }); if(Object.keys(up).length) await Store.putItems(k,up); }
   }catch(e){}
   ZS.old=null; render();
+}
+const PAUSE_SVG='<svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="5.5" y="4.5" width="4.5" height="15" rx="1.6"/><rect x="14" y="4.5" width="4.5" height="15" rx="1.6"/></svg>';
+const PLAY_SVG='<svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7.5 5.3v13.4a1.2 1.2 0 0 0 1.8 1l10.6-6.7a1.2 1.2 0 0 0 0-2L9.3 4.3a1.2 1.2 0 0 0-1.8 1Z"/></svg>';
+/* 暫停：不自動記，也不先從預算扣；恢復：從今天起照常記，暫停期間的不補 */
+function recPause(id){
+  const r=(S.settings.rec||[]).find(z=>z.id===id); if(!r) return;
+  if(r.off){ delete r.off; r.fd=todayStr(); } else r.off=1;
+  saveSettings();
+}
+function recDel(id){
+  const L=S.settings.rec||[], r=L.find(z=>z.id===id); if(!r) return; const prev=L.slice();
+  S.settings.rec=L.filter(z=>z.id!==id); saveSettings();
+  snack("已停止「"+(r.note||r.cat)+"」，記過的帳都還在",()=>{ S.settings.rec=prev; saveSettings(); });
 }
 function acctDel(name){
   const L=accts(); if(L.length<=1||!L.some(a=>a[0]===name)) return; const prev=L.map(a=>a.slice());
@@ -2967,6 +3005,7 @@ function openSheet(item,pre,isDraft){
   $("#fDate").value=item?item.date:(p.date||(S.view==="cal"&&S.selDay?S.selDay:(isCurMonth()?todayStr():S.y+"-"+p2(S.m)+"-01")));
   $("#fNote").value=item?(item.note||""):(p.note||"");
   $("#fRep").setAttribute("aria-pressed",F.rep);
+  { const rr=item&&item.rid?(S.settings.rec||[]).find(x=>x.id===item.rid):null; F.fq=rr?recFq(rr):"m"; }
   F.lines=linesOf(item?item.lines:(pre&&pre.lines)); if(!F.lines.length) F.lines=null; drawLnBtn();
   { const src=item||pre||null;
     F.trip=item?(item.trip||""):(pre&&pre.trip!=null?pre.trip:tripFor($("#fDate").value));
@@ -2974,7 +3013,7 @@ function openSheet(item,pre,isDraft){
     F.fx=src&&src.fx&&src.fx.c?src.fx.c:(!item&&!(pre&&pre.amount)&&tr&&tr.cur!=="TWD"?tr.cur:null);
     F.fxr=src&&src.fx&&src.fx.c?(+src.fx.r||null):null;
     F.owe=src&&src.owe&&src.owe.who?{who:src.owe.who,a:+src.owe.a||0,l:src.owe.l?1:0}:null;
-    F.xopen=null;
+    F.xopen=null; drawRepBox();
     if(src&&src.fx&&src.fx.c) F.expr=String(src.fx.a);
     else if(src&&src.owe&&src.owe.a) F.expr=String((+src.amount||0)+(+src.owe.a||0));
     if(F.fx&&!src){ F.expr=""; F.pre=false; }
@@ -3034,10 +3073,13 @@ function save(){
   const item={id:ed?ed.id:uid(),type:F.type,amount,cat:F.cat,acct:F.acct,date,note:$("#fNote").value.trim(),ts:ed?(ed.ts||Date.now()):Date.now(),rid:"",del:0,lines,owe:oweA?{who:F.owe.who,a:oweA}:null,fx:F.fx?{c:F.fx,a:Math.max(0,evalExpr(F.expr)),r:fxRate()}:null,trip:F.trip||"",ord:ed&&ed.date===date&&ed.ord!=null?ed.ord:null,spread:F.spr&&(sprOK()||(ed&&ed.spread&&ed.date===date&&F.type==="exp"&&!F.rep))?1:0};
   let rules=S.settings.rec||[], ruleChange=false;
   if(F.rep){
-    let r=ed&&ed.rid?rules.find(x=>x.id===ed.rid):null;
-    if(!r){ r={id:uid().slice(-7),from:keyOf(date)}; rules=rules.concat(r); }
-    Object.assign(r,{type:item.type,cat:item.cat,amount,acct:item.acct,note:item.note,day:+date.slice(8,10)});
-    item.rid=r.id; if(!(ed&&ed.rid)) item.id="r"+r.id+"-"+date.slice(0,4)+date.slice(5,7);
+    let r=ed&&ed.rid?rules.find(x=>x.id===ed.rid):null; const sh=recShape(F.fq||"m",date);
+    if(!r){ r={id:uid().slice(-7),from:keyOf(date)}; if(sh.fq!=="m") r.fd=date; rules=rules.concat(r); }
+    else if(recFq(r)!==sh.fq||(sh.fq==="w"&&+r.wd!==sh.wd)||(sh.fq==="y"&&+r.mon!==sh.mon)){ const t=todayStr(); r.fd=date>t?date:t; } // 換了週期：舊的不重補
+    Object.assign(r,{type:item.type,cat:item.cat,amount,acct:item.acct,note:item.note,day:sh.day});
+    delete r.fq; delete r.wd; delete r.mon;
+    if(sh.fq==="w") Object.assign(r,{fq:"w",wd:sh.wd}); else if(sh.fq==="y") Object.assign(r,{fq:"y",mon:sh.mon});
+    item.rid=r.id; item.id=recId(r,date);
     ruleChange=true;
   } else if(ed&&ed.rid){ rules=rules.filter(x=>x.id!==ed.rid); ruleChange=true; }
   if(ed&&(ed.id!==item.id||keyOf(ed.date)!==keyOf(date))) delItem(ed);
@@ -3130,7 +3172,29 @@ function pickCat(c){
   if(!$("#catEd").hidden) drawCatSug();
 }
 $("#fSpr").onclick=()=>{ F.spr=!F.spr; drawX(); };
-$("#fRep").onclick=()=>{ F.rep=!F.rep; $("#fRep").setAttribute("aria-pressed",F.rep); drawX(); if(F.rep&&F.inst){ F.inst=null; if(F.xopen==="inst") F.xopen=null; drawInstBox(); drawX(); } };
+$("#fRep").onclick=()=>{
+  if(!F.rep){ F.rep=true; F.fq=F.fq||"m"; F.xopen="rep"; if(F.inst){ F.inst=null; drawInstBox(); } }
+  else F.xopen=F.xopen==="rep"?null:"rep";
+  drawRepBox(); drawX();
+};
+const RB={};
+function drawRepBox(){
+  const box=$("#repBox").firstElementChild; box.replaceChildren(); RB.sp=null; if(F.xopen!=="rep") return;
+  const w=el("div","ob"), sp=el("div","ob-split");
+  [["w","每週"],["m","每月"],["y","每年"]].forEach(([k,l])=>{ const b=el("button","",l); b.dataset.k=k; b.onclick=()=>{ F.fq=k; refreshRep(); drawX(); }; sp.append(b); });
+  const ft=el("div","ob-foot"), tx=el("span"), rm=el("button","rmv");
+  rm.setAttribute("aria-label","取消重複"); rm.innerHTML=svgI("trash",16);
+  rm.onclick=()=>{ F.rep=false; F.xopen=null; drawRepBox(); drawX(); };
+  ft.append(tx,el("span","sp"),rm); w.append(sp,ft); box.append(w);
+  Object.assign(RB,{sp,tx}); refreshRep();
+}
+function refreshRep(){
+  if(F.xopen!=="rep"||!RB.sp) return;
+  RB.sp.querySelectorAll("button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.k===F.fq));
+  const d=$("#fDate").value||todayStr(), ed=F.editing, old=ed&&ed.rid?(S.settings.rec||[]).find(x=>x.id===ed.rid):null;
+  RB.tx.replaceChildren(el("b","",recLabel(recShape(F.fq,d))),old&&old.off?" 自動記，目前暫停中":" 自動記一筆");
+}
+$("#fDate").addEventListener("change",()=>refreshRep());
 $("#delBtn").onclick=()=>{
   const b=$("#delBtn");
   if(!F.armed){ F.armed=true; b.textContent="確定刪除"; b.classList.add("arm"); setTimeout(()=>{ if(F.armed){ F.armed=false; b.textContent=F.delL||"刪除"; b.classList.remove("arm"); } },3000); return; }
@@ -3468,6 +3532,9 @@ function drawX(){
     ib.append(el("span","",io?F.inst.n+" 期":"分期")); if(io&&totalNT()>0) ib.append(el("span","n",fmt(instAmt(instTotal({t:totalNT(),n:F.inst.n,r:F.inst.r}),F.inst.n,2))));
     ib.setAttribute("aria-pressed",io); ib.classList.toggle("open",F.xopen==="inst");
     $("#instBox").classList.toggle("on",F.xopen==="inst"&&!inc); }
+  { const rb=$("#fRep"); rb.setAttribute("aria-pressed",!!F.rep); rb.classList.toggle("open",F.xopen==="rep");
+    rb.querySelector("span").textContent=F.rep?recWord(F.fq||"m",$("#fDate").value||todayStr()):"重複";
+    $("#repBox").classList.toggle("on",F.xopen==="rep"); }
   const cur=F.fx||(tr&&tr.cur), fb=$("#fxB"), show=!!(F.trip&&cur&&cur!=="TWD");
   fb.hidden=!show; if(show) fb.textContent=F.fx?F.fx:"NT$";
 }
@@ -3682,7 +3749,7 @@ function dayRoom(items,y,m){
   const B=+S.settings.budget||0, dim=new Date(y,m,0).getDate(), td=new Date().getDate(), tds=todayStr(), k=mkey(y,m);
   let before=0,fixed=0,today=0,big=0;
   items.forEach(i=>{ if(i.type==="inc"||keyOf(i.date)!==k) return; if(i.rid||i.inst) fixed+=i.amount; else if(i.date!==tds) before+=i.amount; else if(i.spread) big+=i.amount; else today+=i.amount; });
-  (S.settings.rec||[]).forEach(r=>{ if(r.type==="inc"||(r.from&&k<r.from)) return; if(Math.min(r.day,dim)>td) fixed+=r.amount; });
+  (S.settings.rec||[]).forEach(r=>{ if(r.type!=="inc") recDays(r,y,m).forEach(d=>{ if(d>td) fixed+=r.amount; }); });
   const dl=dim-td+1;
   const per=B?Math.max(0,Math.round((B-fixed-before-big)/dl)):0;
   return {B,per,left:per-today,today,big,before,fixed,dl};
@@ -3693,7 +3760,7 @@ function projectMonth(y,m,E,PE,days){
   const cs=recSpan(y,m), ps=recSpan(py,pm), ed=Math.max(0,days-cs.d0+1);
   const exp=sum(E), rate=ed?(exp-sum(E.filter(i=>i.rid)))/ed:0, prate=ps.n&&PE.length?(sum(PE)-sum(PE.filter(i=>i.rid)))/ps.n:0;
   const w=PE.length>=10&&ps.n>=14?Math.max(.35,ed/Math.max(1,dim-cs.d0+1)):ps.n&&PE.length?Math.max(.6,ed/Math.max(1,dim-cs.d0+1)):1; let pending=0;
-  (S.settings.rec||[]).forEach(r=>{ if(r.type==="inc"||(r.from&&k<r.from)) return; if(Math.min(r.day,dim)>days) pending+=r.amount; });
+  (S.settings.rec||[]).forEach(r=>{ if(r.type!=="inc") recDays(r,y,m).forEach(d=>{ if(d>days) pending+=r.amount; }); });
   return {proj:days?Math.round(exp+(w*rate+(1-w)*prate)*(dim-days)+pending):exp,rate,prate,pending};
 }
 /* ---------- insights (stats) ---------- */
@@ -3920,11 +3987,11 @@ async function chatItems(){
 function chatPre(all){
   const d=new Date(), cy=d.getFullYear(), cm=d.getMonth()+1, R=all&&S.settings.budget?dayRoom(all,cy,cm):null, names=t=>(S.settings.cats[t]||[]).map(c=>c[0]).join("、"), B=S.settings.budget||0;
   const cb=Object.entries(S.settings.cb||{}).map(([c,v])=>c+" "+fmt(v)).join("、");
-  const rec=(S.settings.rec||[]).map(r=>(r.note||r.cat)+"（"+(r.type==="inc"?"收入":"支出")+"，"+r.cat+"）"+fmt(r.amount)+" 每月 "+r.day+" 日").join("、");
+  const rec=(S.settings.rec||[]).map(r=>(r.note||r.cat)+"（"+(r.type==="inc"?"收入":"支出")+"，"+r.cat+"）"+fmt(r.amount)+" "+recLabel(r)+(r.off?"（暫停中）":"")).join("、");
   return "你是「日日帳」App 裡的記帳助理。用繁體中文（台灣用語）回答，口氣像朋友，簡潔直接。\n"+
     "今天是 "+todayStr()+"（星期"+WEEK[d.getDay()]+"）。"+(S.settings.since?"帳本從 "+S.settings.since+" 開始有紀錄。":"")+"金額都是新台幣。\n"+
     "支出分類："+names("exp")+"\n收入分類："+names("inc")+"\n支付方式："+accts().map(a=>a[0]).join("、")+"\n"+
-    "每月預算（每個月共用同一個設定）："+(B?"NT$"+fmt(B):"未設定")+"\n"+(R?"本月現況（首頁顯示的數字）：每天可花 NT$"+fmt(R.per)+"（預算扣掉本月固定支出後，平均分到今天到月底共 "+R.dl+" 天），今天已花 "+fmt(R.today)+(R.big?"（另外今天有 "+fmt(R.big)+" 是使用者選了「攤到月底」的支出，已平分到今天到月底，沒算在今天）":"")+"，今天"+(R.left<0?"超支 "+fmt(-R.left):"還能花 "+fmt(R.left))+"\n":"")+"分類預算："+(cb||"未設定")+"\n固定收支（App 每月自動記）："+(rec||"沒有")+"\n\n"+
+    "每月預算（每個月共用同一個設定）："+(B?"NT$"+fmt(B):"未設定")+"\n"+(R?"本月現況（首頁顯示的數字）：每天可花 NT$"+fmt(R.per)+"（預算扣掉本月固定支出後，平均分到今天到月底共 "+R.dl+" 天），今天已花 "+fmt(R.today)+(R.big?"（另外今天有 "+fmt(R.big)+" 是使用者選了「攤到月底」的支出，已平分到今天到月底，沒算在今天）":"")+"，今天"+(R.left<0?"超支 "+fmt(-R.left):"還能花 "+fmt(R.left))+"\n":"")+"分類預算："+(cb||"未設定")+"\n固定收支（App 自動記）："+(rec||"沒有")+"\n\n"+
     "工具：\n"+
     "- query_ledger：查帳。任何和金額、次數、日期有關的回答都要先查，不可以猜或編。\n"+
     "- month_report：畫出某個月的月報卡（支出、結餘、日均、預算進度、月底預估、每日累積支出曲線、分類和上月比較、平日週末、常買的東西、最大筆），並回傳同樣的數字。\n"+
@@ -4312,7 +4379,7 @@ document.addEventListener("keydown",e=>{ if(e.key==="Escape"&&!$("#chat").hidden
 function syncAIEntry(){ const on=!!AI.s; $("#aiBtn").hidden=!on; $("#aiReport").hidden=!on||!S.items.length; $("#aiRec").hidden=!on; }
 
 /* ---------- boot ---------- */
-const APP_VER="1.26.0";
+const APP_VER="1.27.0";
 $("#appVer").textContent="日日帳 v"+APP_VER;
 try{ ["rz:vlog","rzo:sr","ririzhang:siri"].forEach(k=>localStorage.removeItem(k)); sessionStorage.removeItem("rz:srdead"); }catch(e){}
 { const box=$("#accPick"), cur=document.documentElement.dataset.accent||"";
