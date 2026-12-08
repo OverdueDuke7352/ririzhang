@@ -1031,6 +1031,9 @@ button.p-row{width:100%;text-align:left}
 .pk svg path{stroke-dasharray:20;stroke-dashoffset:20;transition:stroke-dashoffset .35s var(--ease) .05s}
 .pk[aria-pressed="true"] svg path{stroke-dashoffset:0}
 .p-btns{display:flex;gap:8px;margin-top:14px}
+.ow-part{margin:0 0 8px;gap:8px}
+.ow-part .input{height:40px}
+.ow-part .btn{height:40px;flex:none}
 .p-btns .btn{flex:1}
 .mini{height:32px;padding:0 12px;border-radius:999px;background:var(--surface);font-size:13px;font-weight:600;color:var(--ink);transition:transform .2s var(--spring),background .2s,color .2s;flex:none}
 .mini:active{transform:scale(.92)}
@@ -1620,7 +1623,7 @@ function addItem(item){
   return Store.putItem(keyOf(item.date),item).catch(()=>{});
 }
 function delItem(it){
-  if(OW.list.some(o=>o.id==="o"+it.id&&!o.done)) oweDel("o"+it.id);
+  { const o=OW.list.find(o=>o.id==="o"+it.id&&!o.done); if(o){ OWE_TRASH[o.id]=o; oweDel(o.id); } }
   if(!liveKeys().has(keyOf(it.date))) ZS.old=null;
   if(keyOf(it.date)===mkey(S.y,S.m)) S.items=S.items.filter(i=>i.id!==it.id);
   return Store.removeItem(keyOf(it.date),it.id).catch(()=>{});
@@ -3318,19 +3321,43 @@ heroBox.last={};
 /* ---------- owe (friends owe me) ---------- */
 const OW={list:[]};
 const owesOpen=()=>OW.list.filter(o=>!o.done);
+/* 部分還款：got 是已經收到多少，log 是每次收的紀錄；還剩多少用 oweLeft */
+const oweLeft=o=>Math.max(0,o.amount-(+o.got||0));
+const oweSum=L=>L.reduce((s,o)=>s+oweLeft(o),0);
+const OWE_TRASH={}; // 刪帳時一起刪掉的代墊，按復原或換月份時要把收過的錢帶回來
+/* 收到 a 元，從最舊的帳開始扣；回傳改之前的樣子給復原用 */
+function oweRepay(L,a){
+  const prev=[], at=Date.now();
+  L.slice().sort((x,y)=>x.date.localeCompare(y.date)||(x.ts||0)-(y.ts||0)).forEach(o=>{
+    const t=Math.min(a,oweLeft(o)); if(t<=0) return; a-=t; prev.push(Object.assign({got:0,log:[],done:0},o));
+    const n=Object.assign({},o,{got:(+o.got||0)+t,log:(o.log||[]).concat({a:t,at})});
+    if(n.got>=n.amount){ n.done=1; n.paid=at; }
+    owePut(n);
+  });
+  return prev;
+}
+/* 已還清的改回未還：拿掉最後一次收的錢 */
+function oweReopen(o){
+  const n=Object.assign({},o,{done:0});
+  if((+o.got||0)>=o.amount){ const log=(o.log||[]).slice(), last=log.pop(); n.got=Math.max(0,o.amount-(last?last.a:o.amount)); n.log=log; }
+  owePut(n);
+}
 function owePut(o){ return Store.putItem("owe",o).catch(()=>{}); }
 function oweDel(id){ return Store.removeItem("owe",id).catch(()=>{}); }
 function recentNames(){ const seen=new Set(), out=[]; OW.list.slice().sort((a,b)=>(b.ts||0)-(a.ts||0)).forEach(o=>{ if(o.who&&!seen.has(o.who)){ seen.add(o.who); out.push(o.who); } }); return out.slice(0,6); }
 function syncOwe(item){
-  const id="o"+item.id, ex=OW.list.find(o=>o.id===id);
+  const id="o"+item.id, live=OW.list.find(o=>o.id===id), ex=live||OWE_TRASH[id];
   if(item.owe&&item.owe.who&&item.owe.a>0){
     const o={id,who:item.owe.who,amount:item.owe.a,note:item.note||item.cat,date:item.date,ts:item.ts||Date.now(),done:ex?ex.done||0:0,src:item.id,del:0};
-    if(!ex||ex.who!==o.who||ex.amount!==o.amount||ex.note!==o.note||ex.date!==o.date) owePut(o);
-  } else if(ex&&!ex.done) oweDel(id);
+    if(ex&&ex.got){ o.got=ex.got; o.log=ex.log||[]; if(!o.done&&o.got>=o.amount) o.done=1; }
+    if(ex&&ex.paid) o.paid=ex.paid;
+    delete OWE_TRASH[id];
+    if(!live||live.who!==o.who||live.amount!==o.amount||live.note!==o.note||live.date!==o.date) owePut(o);
+  } else if(live&&!live.done) oweDel(id);
 }
 function oweOnly(who,a,note,date){ return owePut({id:"o"+uid(),who,amount:a,note,date,ts:Date.now(),done:0,src:"",del:0}); }
 function renderOweCard(){
-  const box=$("#oweCard"), L=owesOpen(), tot=L.reduce((s,o)=>s+o.amount,0);
+  const box=$("#oweCard"), L=owesOpen(), tot=oweSum(L);
   const names=[...new Set(L.map(o=>o.who))], sig=tot+"|"+names.join(",");
   if(box.dataset.sig===sig) return; box.dataset.sig=sig; box.replaceChildren();
   if(!L.length) return;
@@ -3339,26 +3366,40 @@ function renderOweCard(){
   b.append(avs,t); b.insertAdjacentHTML("beforeend",CHEV); b.onclick=openOwe; box.append(b);
 }
 const OP={add:false,showDone:false};
-function openOwe(){ OP.add=!OW.list.length; OP.showDone=false; openPanel("朋友欠我",drawOwe); }
+function openOwe(){ OP.add=!OW.list.length; OP.showDone=false; OP.part=null; openPanel("朋友欠我",drawOwe); }
 function drawOwe(b){
-  const L=owesOpen(), tot=L.reduce((s,o)=>s+o.amount,0), by={};
+  const L=owesOpen(), tot=oweSum(L), by={};
   L.forEach(o=>(by[o.who]=by[o.who]||[]).push(o));
-  const groups=Object.entries(by).sort((a,b)=>b[1].reduce((s,o)=>s+o.amount,0)-a[1].reduce((s,o)=>s+o.amount,0));
+  const groups=Object.entries(by).sort((a,b)=>oweSum(b[1])-oweSum(a[1]));
   b.append(heroBox(ART_COINS,"還沒還",tot,[["人",String(groups.length)],["筆",String(L.length)]]));
   groups.forEach(([who,os])=>{
     os.sort((a,b)=>b.date.localeCompare(a.date)||(b.ts||0)-(a.ts||0));
-    const g=el("div","og"), h=el("div","og-h"), t=el("div","t"), s=os.reduce((x,o)=>x+o.amount,0);
+    const g=el("div","og"), h=el("div","og-h"), t=el("div","t"), s=oweSum(os);
     t.append(el("b","",who),el("small","","NT$"+fmt(s)));
     const rem=el("button","mini","提醒"), all=el("button","mini on","還清");
-    rem.onclick=()=>copyText(who+"，"+os.map(o=>o.note+" "+fmt(o.amount)).join("、")+"，共 NT$"+fmt(s));
+    rem.onclick=()=>copyText(who+"，"+os.map(o=>o.note+" "+fmt(oweLeft(o))).join("、")+"，共 NT$"+fmt(s));
+    const part=el("button","mini"+(OP.part===who?" on":""),"部分"); part.setAttribute("aria-expanded",OP.part===who);
+    part.onclick=()=>{ OP.part=OP.part===who?null:who; redrawPanel(true); if(OP.part) setTimeout(()=>{ const i=$("#owPart"); if(i) i.focus({preventScroll:true}); },60); };
     all.onclick=()=>{
       const rows=[...g.querySelectorAll(".p-row")];
       rows.forEach((r,i)=>setTimeout(()=>{ r.querySelector(".pk").setAttribute("aria-pressed","true"); },reduce?0:i*70));
       setTimeout(()=>{ g.classList.add("gone"); },reduce?0:rows.length*70+250);
       setTimeout(()=>{ const now2=Date.now(); os.forEach(o=>owePut(Object.assign({},o,{done:1,paid:now2}))); celebrate();
         snack(who+" 還清 NT$"+fmt(s),()=>os.forEach(o=>owePut(Object.assign({},o,{done:0})))); },reduce?0:rows.length*70+600);
+      OP.part=null;
     };
-    h.append(avatar(who),t,rem,all); g.append(h);
+    h.append(avatar(who),t,rem,part,all); g.append(h);
+    if(OP.part===who){
+      const f=el("div","row ow-part"), i=document.createElement("input"), go=el("button","btn","收到");
+      i.id="owPart"; i.className="input n"; i.inputMode="numeric"; i.placeholder="收到多少"; i.setAttribute("aria-label",who+" 還了多少"); i.enterKeyHint="done";
+      go.onclick=()=>{
+        const a=Math.min(s,Math.round(+i.value.replace(/[^\d]/g,"")||0)); if(!a){ i.focus(); return; }
+        i.blur(); OP.part=null; const prev=oweRepay(os,a); celebrate();
+        snack(who+" 還了 "+fmt(a)+(a<s?"，還剩 "+fmt(s-a):"，都還清了"),()=>prev.forEach(o=>owePut(o)));
+      };
+      i.addEventListener("keydown",e=>{ if(e.key==="Enter") go.click(); });
+      f.append(i,go); g.append(f);
+    }
     os.forEach(o=>g.append(oweRow(o)));
     b.append(g);
   });
@@ -3389,18 +3430,19 @@ function drawOwe(b){
 }
 function oweRow(o,isDone){
   const r=el("div","p-row"), t=el("div","t");
-  t.append(el("b","",o.note||"代墊"),el("small","",(isDone?o.who+" · ":"")+md(o.date)));
+  t.append(el("b","",o.note||"代墊"),el("small","",(isDone?o.who+" · ":"")+md(o.date)+(!isDone&&o.got?" · 已還 "+fmt(o.got)+"／"+fmt(o.amount):"")));
+  const shown=isDone?o.amount:oweLeft(o);
   const pk=el("button","pk"); pk.innerHTML=CHECK_SVG; pk.setAttribute("aria-pressed",!!isDone); pk.setAttribute("aria-label",isDone?"改回未還":"已還");
   pk.onclick=()=>{
-    if(isDone){ owePut(Object.assign({},o,{done:0})); return; }
+    if(isDone){ oweReopen(o); return; }
     pk.setAttribute("aria-pressed","true"); flyCoin(pk);
     setTimeout(()=>r.classList.add("gone"),reduce?0:280);
-    setTimeout(()=>{ owePut(Object.assign({},o,{done:1,paid:Date.now()})); snack(o.who+" 還了 "+fmt(o.amount),()=>owePut(Object.assign({},o,{done:0}))); },reduce?0:560);
+    setTimeout(()=>{ owePut(Object.assign({},o,{done:1,paid:Date.now()})); snack(o.who+" 還了 "+fmt(oweLeft(o)),()=>owePut(Object.assign({},o,{done:0}))); },reduce?0:560);
   };
   if(!isDone&&!o.src){ const x=el("button","rmv ai-x"); x.innerHTML='<svg width="12" height="12" viewBox="0 0 20 20" fill="none"><path d="m5 5 10 10M15 5 5 15" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>'; x.setAttribute("aria-label","刪除");
     x.onclick=()=>{ r.classList.add("gone"); setTimeout(()=>{ oweDel(o.id); snack("已刪除 "+(o.note||""),()=>owePut(Object.assign({},o,{del:0}))); },reduce?0:300); };
-    r.append(t,el("span","a",fmt(o.amount)),x,pk); }
-  else r.append(t,el("span","a",fmt(o.amount)),pk);
+    r.append(t,el("span","a",fmt(shown)),x,pk); }
+  else r.append(t,el("span","a",fmt(shown)),pk);
   return r;
 }
 
@@ -3766,7 +3808,7 @@ function renderCbCard(){
   });
 }
 function renderTools(){
-  const T=$("#tools"), at=activeTrip(), ow=owesOpen(), ot=ow.reduce((s,o)=>s+o.amount,0), past=(S.settings.trips||[]).filter(t=>t.to).length;
+  const T=$("#tools"), at=activeTrip(), ow=owesOpen(), ot=oweSum(ow), past=(S.settings.trips||[]).filter(t=>t.to).length;
   const ia=instActive(), idue=instDue(ia,todayStr().slice(0,7));
   const sig=[at&&at.name,past,ot,ia.length,idue].join("|"); if(T.dataset.sig===sig&&T.childElementCount) return; T.dataset.sig=sig; T.replaceChildren();
   [["plane",1,"旅行",at?at.name:past?past+" 趟":"—",openTrips,!!at],["users",9,"代墊",ot?"NT$"+fmt(ot):"—",openOwe,false],["card",5,"分期",ia.length?"本月 "+fmt(idue):"—",openInst,false]].forEach(([i,c,l,s,fn,live])=>{
@@ -4419,7 +4461,7 @@ document.addEventListener("keydown",e=>{ if(e.key==="Escape"&&!$("#chat").hidden
 function syncAIEntry(){ const on=!!AI.s; $("#aiBtn").hidden=!on; $("#aiReport").hidden=!on||!S.items.length; $("#aiRec").hidden=!on; }
 
 /* ---------- boot ---------- */
-const APP_VER="1.29.0";
+const APP_VER="1.30.0";
 $("#appVer").textContent="日日帳 v"+APP_VER;
 try{ ["rz:vlog","rzo:sr","ririzhang:siri"].forEach(k=>localStorage.removeItem(k)); sessionStorage.removeItem("rz:srdead"); }catch(e){}
 { const box=$("#accPick"), cur=document.documentElement.dataset.accent||"";
