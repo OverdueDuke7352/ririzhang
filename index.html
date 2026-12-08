@@ -879,7 +879,9 @@ html[data-v="set"] .hero{display:none}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
 
 /* ---------- v9 ---------- */
-.meta{grid-template-columns:auto 1fr}
+.meta{grid-template-columns:auto auto 1fr}
+.dq{height:42px;padding:0 11px;border-radius:var(--r-sm);background:var(--soft);color:var(--muted);font-size:13px;white-space:nowrap;transition:transform .2s var(--spring),color .2s}
+.dq:active{transform:scale(.92)}
 .daily{position:relative;overflow:hidden;min-width:104px;transition:color .3s}
 .daily b{display:block}
 .daily .dbar{display:block;height:3px;border-radius:3px;background:color-mix(in srgb,var(--hero1) 16%,transparent);margin-top:4px;overflow:hidden}
@@ -1334,6 +1336,7 @@ button.p-row{width:100%;text-align:left}
     <div class="chiprow" id="accts"></div>
     <div class="meta">
       <input id="fDate" class="input n" type="date" aria-label="日期">
+      <button class="dq" id="fDq" type="button">昨天</button>
       <input id="fNote" class="input" maxlength="40" placeholder="備註" aria-label="備註">
     </div>
     <div class="xrow" id="xrow">
@@ -3049,7 +3052,7 @@ function openSheet(item,pre,isDraft){
     if(ip){ F.inst={n:ip.n,r:+ip.r||0}; F.expr=String(ip.t); F.cat=ip.cat; F.acct=ip.acct||"現金"; $("#fDate").value=ip.s; $("#fNote").value=ip.note||""; F.owe=null; F.fx=null; } }
   F.delL=F.inst?"刪除全部 "+F.inst.n+" 期":item&&linkedPlans(item).length?"刪除（含分期）":"刪除";
   $("#delRow").hidden=!item; const db=$("#delBtn"); db.textContent=F.delL; db.classList.remove("arm");
-  drawCats(); drawOweBox(); drawInstBox(); drawX();
+  drawCats(); drawOweBox(); drawInstBox(); drawX(); drawDq();
   const sh=$("#sheet"),sc=$("#scrim"); sh.hidden=false; sc.hidden=false; sh.scrollTop=0;
   requestAnimationFrame(()=>requestAnimationFrame(()=>{ sh.classList.add("on"); sc.classList.add("on"); }));
 }
@@ -3625,7 +3628,14 @@ function drawCb(){
   const left=B-sp; box.hidden=false; box.classList.toggle("over",left<0); box.classList.toggle("warn",left>=0&&sp>=B*.8);
   box.querySelector("i>i").style.width=Math.min(100,sp/B*100)+"%"; box.lastChild.textContent=(left<0?"超 ":"剩 ")+fmt(Math.abs(left));
 }
-$("#fDate").addEventListener("change",()=>{ drawCb(); drawX(); });
+$("#fDate").addEventListener("change",()=>{ drawCb(); drawX(); drawDq(); });
+/* 日期快捷鍵：現在是今天就給「昨天」，不是今天就給「今天」 */
+function drawDq(){ $("#fDq").textContent=($("#fDate").value||todayStr())===todayStr()?"昨天":"今天"; }
+$("#fDq").onclick=()=>{
+  const t=new Date(); if(($("#fDate").value||todayStr())===todayStr()) t.setDate(t.getDate()-1);
+  $("#fDate").value=t.getFullYear()+"-"+p2(t.getMonth()+1)+"-"+p2(t.getDate());
+  $("#fDate").dispatchEvent(new Event("change"));
+};
 function budgetBefore(cat,date,exclId){ const its=monthItems(date); if(!its) return null; return its.filter(i=>i.type!=="inc"&&i.cat===cat&&i.id!==exclId).reduce((s,i)=>s+i.amount,0); }
 function budgetToast(cat,before,after){
   const B=+((S.settings.cb||{})[cat]||0); if(!B||before==null) return;
@@ -4409,7 +4419,7 @@ document.addEventListener("keydown",e=>{ if(e.key==="Escape"&&!$("#chat").hidden
 function syncAIEntry(){ const on=!!AI.s; $("#aiBtn").hidden=!on; $("#aiReport").hidden=!on||!S.items.length; $("#aiRec").hidden=!on; }
 
 /* ---------- boot ---------- */
-const APP_VER="1.28.0";
+const APP_VER="1.29.0";
 $("#appVer").textContent="日日帳 v"+APP_VER;
 try{ ["rz:vlog","rzo:sr","ririzhang:siri"].forEach(k=>localStorage.removeItem(k)); sessionStorage.removeItem("rz:srdead"); }catch(e){}
 { const box=$("#accPick"), cur=document.documentElement.dataset.accent||"";
