@@ -472,6 +472,9 @@ html[data-v="set"] .hero{display:none}
 .cmp-r b{font-family:var(--f-num);font-weight:600}
 .cmp-r em{font-style:normal;font-family:var(--f-num);font-size:13px;text-align:right;color:var(--muted)}
 .cmp-r em.up{color:var(--spend)}.cmp-r em.dn{color:var(--inc)}
+.tr-c{display:grid;gap:12px}
+.tr-lent{margin:10px 4px 0;font-size:13px;color:var(--muted)}
+.tr-copy{margin-top:12px}
 .dt-h{display:flex;justify-content:space-between;align-items:baseline;margin:0 4px 10px;color:var(--muted);font-size:13px}
 .dt-h b{font-family:var(--f-num);font-size:26px;color:var(--ink)}
 .bars rect.b{transform-box:fill-box;transform-origin:bottom;animation:grow .7s var(--ease) both;animation-delay:calc(var(--i) * 14ms);transition:opacity .15s}
@@ -3845,6 +3848,41 @@ function drawTrips(b){
     b.append(c);
   }
 }
+/* 旅行報告（結束後）：每天花多少、用什麼付、最貴的幾筆、幫人墊了多少 */
+function tripDays(t,its){
+  const out=[], n=daysBetween(t.from,t.to)+1, before=its.filter(i=>i.date<t.from), after=its.filter(i=>i.date>t.to);
+  if(before.length) out.push({label:"出發前",L:before});
+  for(let k=0;k<n&&k<120;k++){ const d=new Date(t.from+"T00:00:00"); d.setDate(d.getDate()+k); const ds=d.getFullYear()+"-"+p2(d.getMonth()+1)+"-"+p2(d.getDate());
+    out.push({label:md(ds)+"（"+WEEK[d.getDay()]+"）",L:its.filter(i=>i.date===ds)}); }
+  if(after.length) out.push({label:"回來後",L:after});
+  return out;
+}
+function tripLent(its){ return its.reduce((s,i)=>s+(i.owe&&i.owe.who?+i.owe.a||0:0),0); }
+function tripText(t,its,tot,days){
+  const lines=[t.name+"（"+md(t.from)+" – "+md(t.to)+"，"+days+" 天）","總共 NT$"+fmt(tot)+"，平均每天 NT$"+fmt(tot/days)];
+  tripCats(its).forEach(([n,v])=>lines.push("・"+n+" NT$"+fmt(v)));
+  const big=its.slice().sort((a,b)=>b.amount-a.amount)[0]; if(big) lines.push("最大一筆："+(big.note||big.cat)+" NT$"+fmt(big.amount));
+  const lent=tripLent(its); if(lent) lines.push("另外幫朋友墊了 NT$"+fmt(lent));
+  return lines.join("\n");
+}
+function tripReport(b,t,its,tot,days){
+  const sec=name=>{ b.append(el("div","p-sec",name)); const c=el("div","card tr-c"); b.append(c); return c; };
+  const D=tripDays(t,its), mx=Math.max(1,...D.map(d=>sum(d.L))), dc=sec("每天");
+  D.forEach(d=>dc.append(barRow(d.label,d.L.length?d.L.length+" 筆":"",sum(d.L),mx)));
+  const byA={}; its.forEach(i=>byA[i.acct||"現金"]=(byA[i.acct||"現金"]||0)+i.amount);
+  const AR=Object.entries(byA).sort((a,b)=>b[1]-a[1]), ac=sec("付款方式");
+  AR.forEach(([n,v])=>ac.append(barRow(n,(v/tot*100).toFixed(0)+"%",v,AR[0][1])));
+  b.append(el("div","p-sec","最大的花費"));
+  const bc=el("div","p-card");
+  its.slice().sort((a,b)=>b.amount-a.amount).slice(0,3).forEach(i=>{
+    const ct=catOf("exp",i.cat), r=el("button","p-row"), tt=el("div","t");
+    tt.append(el("b","",i.note||i.cat),el("small","",md(i.date)+" · "+i.cat+(i.fx?" · "+fmtFx(i.fx.c,i.fx.a):"")));
+    r.append(icon(ct.icon,ct.color),tt,el("span","a",fmt(i.amount))); r.onclick=()=>{ closePanel(); setTimeout(()=>openSheet(i),220); }; bc.append(r);
+  });
+  b.append(bc);
+  const lent=tripLent(its); if(lent) b.append(el("p","tr-lent","另外幫朋友墊了 NT$"+fmt(lent)+"（不算在上面）"));
+  const cp=el("button","btn wide ghost tr-copy","複製報告"); cp.onclick=()=>copyText(tripText(t,its,tot,days)); b.append(cp);
+}
 function drawTripSum(b,t,isPast){
   const its=tripItems(t.id).filter(i=>i.type!=="inc"), tot=sum(its), days=Math.max(1,daysBetween(t.from,t.to||todayStr())+1);
   const subs=[["天",String(days)],["每天",fmt(tot/days)],["筆",String(its.length)]];
@@ -3861,6 +3899,7 @@ function drawTripSum(b,t,isPast){
       requestAnimationFrame(()=>requestAnimationFrame(()=>{ bi.style.width=(v/rows[0][1]*100)+"%"; })); });
     c.append(rank); b.append(c);
   }
+  if(isPast&&its.length) tripReport(b,t,its,tot,days);
   if(!isPast&&t.cur!=="TWD"){
     b.append(el("div","p-sec","匯率"));
     const r=el("div","rate"), ri=document.createElement("input"); ri.className="input n"; ri.inputMode="decimal"; ri.value=String(t.rate); ri.setAttribute("aria-label","匯率");
@@ -3876,7 +3915,7 @@ function drawTripSum(b,t,isPast){
     del.style.marginTop="0"; btns.append(back,del);
   } else {
     const end=el("button","btn ghost","結束旅行");
-    end.onclick=()=>{ t.to=todayStr(); if(t.to<t.from) t.to=t.from; TP.view=t.id; saveSettings(); celebrate(); redrawPanel(true,true); };
+    end.onclick=()=>{ t.to=todayStr(); if(t.to<t.from) t.to=t.from; TP.view=t.id; $("#pTitle").textContent=t.name; saveSettings(); celebrate(); redrawPanel(true,true); };
     btns.append(end);
   }
   b.append(btns);
@@ -4575,7 +4614,7 @@ document.addEventListener("keydown",e=>{ if(e.key==="Escape"&&!$("#chat").hidden
 function syncAIEntry(){ const on=!!AI.s; $("#aiBtn").hidden=!on; $("#aiReport").hidden=!on||!S.items.length; $("#aiRec").hidden=!on; }
 
 /* ---------- boot ---------- */
-const APP_VER="1.31.0";
+const APP_VER="1.32.0";
 $("#appVer").textContent="日日帳 v"+APP_VER;
 try{ ["rz:vlog","rzo:sr","ririzhang:siri"].forEach(k=>localStorage.removeItem(k)); sessionStorage.removeItem("rz:srdead"); }catch(e){}
 { const box=$("#accPick"), cur=document.documentElement.dataset.accent||"";
