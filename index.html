@@ -953,6 +953,19 @@ html[data-v="set"] .hero{display:none}
 .xbox{display:grid;grid-template-rows:0fr;opacity:0;transition:grid-template-rows .35s var(--ease),opacity .25s,margin .35s var(--ease)}
 .xbox.on{grid-template-rows:1fr;opacity:1;margin-bottom:12px}
 .xbox>div{min-height:0;overflow:hidden}
+.attRow{display:flex;gap:10px;overflow-x:auto;scrollbar-width:none;margin:-4px 0 10px;padding:7px 8px 2px 1px}
+.attRow[hidden]{display:none}
+.att{position:relative;flex:none}
+.att .th{width:60px;height:60px;border-radius:var(--r-sm);overflow:hidden;background:var(--soft);display:grid;place-items:center;color:var(--muted);font-size:11px;padding:0}
+.att .th img{width:100%;height:100%;object-fit:cover;display:block}
+.att .th.wait{animation:attWait 1s ease-in-out infinite alternate}
+@keyframes attWait{to{opacity:.35}}
+.att .rm{position:absolute;top:-7px;right:-7px;width:22px;height:22px;border-radius:50%;background:var(--ink);color:var(--surface);display:grid;place-items:center;padding:0}
+.att .rm::after{content:"";position:absolute;inset:-9px}
+.attv{position:fixed;inset:0;z-index:45;background:rgba(0,0,0,.94);display:flex;align-items:center;justify-content:center;padding:calc(64px + env(safe-area-inset-top,0px)) 12px calc(24px + env(safe-area-inset-bottom,0px))}
+.attv[hidden]{display:none}
+.attv img{max-width:100%;max-height:100%;object-fit:contain;border-radius:8px}
+.attv button{position:absolute;top:calc(12px + env(safe-area-inset-top,0px));right:14px;width:44px;height:44px;border-radius:50%;background:rgba(255,255,255,.18);color:#fff;display:grid;place-items:center}
 .ob{background:var(--soft);border-radius:var(--r-md);padding:10px;display:grid;gap:8px}
 .ob-names{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
 .ob-names .input{flex:1 1 110px;height:38px;border-radius:var(--r-sm);background:var(--surface)}
@@ -1391,8 +1404,11 @@ button.p-row{width:100%;text-align:left}
       <button class="xc" id="fOwe" aria-pressed="false"></button>
       <button class="xc" id="fInst" aria-pressed="false"></button>
       <button class="xc" id="fRep" aria-pressed="false"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 3l3 3-3 3"/><path d="M4 11V9a3 3 0 0 1 3-3h13"/><path d="M7 21l-3-3 3-3"/><path d="M20 13v2a3 3 0 0 1-3 3H4"/></svg><span>重複</span></button>
+      <button class="xc" id="fAtt" type="button" aria-pressed="false"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="14" rx="3"/><circle cx="9" cy="10" r="1.6"/><path d="m5 17 5-4.5 3.5 3 2.5-2 4 3.5"/></svg><span>照片</span></button>
       <button class="xc" id="fSpr" aria-pressed="false" hidden><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg><span>攤到月底</span></button>
     </div>
+    <div class="attRow" id="attRow" hidden></div>
+    <input type="file" id="attIn" accept="image/*" multiple hidden>
     <div class="xbox" id="oweBox"><div></div></div>
     <div class="xbox" id="instBox"><div></div></div>
     <div class="xbox" id="repBox"><div></div></div>
@@ -1422,6 +1438,7 @@ button.p-row{width:100%;text-align:left}
     <div class="l-foot"><div class="l-sum"><small>NT$</small><span id="lSum">0</span></div><button class="btn" id="lOk">完成</button></div>
   </div>
 </section>
+<div class="attv" id="attv" role="dialog" aria-modal="true" aria-label="照片" hidden><img id="attImg" alt="附件照片"><button type="button" id="attX" aria-label="關閉"><svg width="18" height="18" viewBox="0 0 20 20" fill="none"><path d="m5 5 10 10M15 5 5 15" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"/></svg></button></div>
 <div class="scrim scrim3" id="scrim3" hidden></div>
 <section class="sheet psheet" id="psheet" role="dialog" aria-modal="true" hidden>
   <div class="sheet-in">
@@ -1491,6 +1508,7 @@ const ICONS = {
   pen:'<path d="M4 20h4L19 9l-4-4L4 16Z"/><path d="M13.5 6.5l4 4"/>',
   star:'<path class="fill" d="M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.3-4.1 5.9-.8z"/>',
   flame:'<path d="M12 21c-3.9 0-6.5-2.6-6.5-6 0-3.6 3-5.6 3.6-9.5 2.4 1.4 4 3.8 4 6.3.9-.6 1.5-1.7 1.6-3.1 1.8 1.6 3.8 3.8 3.8 6.6 0 3.3-2.6 5.7-6.5 5.7Z"/>',
+  photo:'<rect x="3.5" y="5" width="17" height="14" rx="3"/><circle cx="9" cy="10" r="1.6"/><path d="m5 17 5-4.5 3.5 3 2.5-2 4 3.5"/>',
   repeat:'<path d="M17 3l3 3-3 3"/><path d="M4 11V9a3 3 0 0 1 3-3h13"/><path d="M7 21l-3-3 3-3"/><path d="M20 13v2a3 3 0 0 1-3 3H4"/>',
   copy:'<rect x="8" y="8" width="12" height="12" rx="2.5"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/>',
   trash:'<path d="M4 7h16M9 7V4.5h6V7M6.5 7l1 13h9l1-13"/>',
@@ -1944,6 +1962,7 @@ function itemRow(it,i){
   if(it.trip) s.insertAdjacentHTML("beforeend",'<svg viewBox="0 0 24 24" aria-hidden="true">'+ICONS.plane+'</svg>');
   if(it.inst) s.insertAdjacentHTML("beforeend",'<svg viewBox="0 0 24 24" aria-hidden="true">'+ICONS.card+'</svg>');
   if(it.spread) s.insertAdjacentHTML("beforeend",'<svg viewBox="0 0 24 24" aria-label="攤到月底">'+ICONS.calendar+'</svg>');
+  if(it.att&&it.att.length) s.insertAdjacentHTML("beforeend",'<svg viewBox="0 0 24 24" aria-label="有照片">'+ICONS.photo+'</svg>');
   s.append([it.note?it.cat:null,it.acct,it.inst?it.inst.k+"/"+it.inst.n+" 期":null,it.fx&&it.fx.c?fmtFx(it.fx.c,it.fx.a):null].filter(Boolean).join(" · "));
   if(it.owe&&it.owe.a){ s.append(" · "); s.append(el("span","ob2",it.owe.who+" 欠 "+fmt(it.owe.a))); }
   t.append(b,s);
@@ -1992,7 +2011,7 @@ function swipeDelete(it,wrap){
   snack("已刪除 "+(it.note||it.cat)+(ip?" 共 "+ip.n+" 期":lp.length?"和 "+lp.length+" 筆分期":""),()=>{ if(ip) instRestore(ip); else { addItem(Object.assign({},it,{del:0})); lp.forEach(instRestore); } render(); });
 }
 function dupItem(it,wrap){
-  const n=Object.assign({},it,{id:uid(),date:todayStr(),ts:Date.now(),rid:"",del:0,spread:0,owe:null,inst:null,ord:null,trip:tripFor(todayStr()),lines:(it.lines||[]).filter(l=>!l.i&&!l.g)});
+  const n=Object.assign({},it,{id:uid(),date:todayStr(),ts:Date.now(),rid:"",del:0,spread:0,owe:null,inst:null,att:null,ord:null,trip:tripFor(todayStr()),lines:(it.lines||[]).filter(l=>!l.i&&!l.g)});
   flyCoin(wrap); celebrate(); addItem(n); render();
   snack("複製到今天 "+(n.note||n.cat),()=>{ delItem(n); render(); });
 }
@@ -2866,7 +2885,7 @@ function bkDue(){ const s=S.settings&&S.settings.since; if(!s||daysBetween(s,tod
 function syncBkDot(){ const t=document.querySelector('.tab[data-view="set"]'); if(!t) return; const due=bkDue(); t.classList.toggle("due",due); if(due) t.setAttribute("aria-label","設定，超過 30 天沒備份"); else t.removeAttribute("aria-label"); }
 function bkMark(){ try{ localStorage.setItem(BK_KEY,String(Date.now())); }catch(e){} setSums(); syncBkDot(); }
 async function sha256(str){ try{ const h=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(str)); return [...new Uint8Array(h)].map(b=>b.toString(16).padStart(2,"0")).join(""); }catch(e){ return null; } }
-const bkBody=d=>JSON.stringify({settings:d.settings,months:d.months,owe:d.owe});
+const bkBody=d=>JSON.stringify({settings:d.settings,months:d.months,owe:d.owe,att:d.att});
 async function bkCheck(raw){ if(!raw||!raw.sum) return "none"; const h=await sha256(bkBody(raw)); return !h?"none":h===raw.sum?"ok":"bad"; }
 async function bkData(){
   const all=await Store.allMonths(), months={}; let n=0;
@@ -2875,6 +2894,9 @@ async function bkData(){
   const ls=k=>{ try{ return localStorage.getItem(k); }catch(e){ return null; } };
   const data={app:"ririzhang",format:1,ver:APP_VER,at:new Date().toISOString(),settings:JSON.parse(JSON.stringify(S.settings)),months,owe:{items:Object.fromEntries(owe.map(o=>[o.id,o]))},prefs:{lastAcct:ls("ririzhang:lastAcct"),model:ls("rzo:model")}};
   if(!n&&!owe.length&&!anyBudget()&&!(S.settings.rec||[]).length) return null;
+  { const ids=new Set(); Object.values(months).forEach(m=>Object.values(m.items).forEach(i=>(i.att||[]).forEach(a=>ids.add(a))));
+    let can=ids.size>0&&!!window.indexedDB; if(can){ try{ await ATT.open(); }catch(e){ can=false; } }
+    if(can){ const att={}; for(const id of ids){ const v=await ATT.get(id); if(attData(v)) att[id]=v; } if(Object.keys(att).length) data.att=att; } }
   const h=await sha256(bkBody(data)); if(h) data.sum=h;
   return data;
 }
@@ -2897,7 +2919,7 @@ $("#exportBtn").onclick=async()=>{
 function pvFill(){
   const b=$("#pvBox"); if(!b) return; b.textContent="";
   const p=(...a)=>{ const e=document.createElement("p"); e.append(...a); b.append(e); };
-  if(Store.mode==="cloud") p(el("b","","存在你的 Claude 帳號裡"),"，只有你自己登入時看得到，換裝置也在。");
+  if(Store.mode==="cloud") p(el("b","","存在你的 Claude 帳號裡"),"，只有你自己登入時看得到，換裝置也在。照片附件例外，只存在加照片的那台裝置。");
   else p(el("b","","只存在這支手機"),"的瀏覽器裡，沒有上傳到任何伺服器。刪掉 App 或清除 Safari 的網站資料，帳目會一起不見，所以要定期「匯出備份」。");
   p("備份檔是一般文字檔，拿到檔案的人都看得到內容。要傳給別人或放到雲端硬碟，請用「加密匯出」，忘記密碼就打不開。");
   if(document.getElementById("aiWhy")) p("用 AI 時會送出什麼，在「AI」裡的「AI 會看到什麼？」。");
@@ -3136,7 +3158,8 @@ function readBackup(text){
     const it=itemsOf(doc).filter(i=>/^\d{4}-\d{2}-\d{2}$/.test(i.date)&&keyOf(i.date)===k&&+i.amount>0&&(i.type==="inc"||i.type==="exp"));
     if(it.length){ months[k]=Object.fromEntries(it.map(i=>[i.id,i])); n+=it.length; } });
   const owe=Object.fromEntries(itemsOf(d.owe).map(o=>[o.id,o]));
-  return {months,owe,n,settings:d.settings,prefs:d.prefs||{}};
+  const att={}; if(d.att&&typeof d.att==="object") Object.entries(d.att).forEach(([k,v])=>{ if(/^p[a-z0-9]{1,40}$/.test(k)&&attData(v)) att[k]=v; });
+  return {months,owe,n,att,settings:d.settings,prefs:d.prefs||{}};
 }
 async function restoreBackup(d){
   const b=$("#importBtn"); if(b.classList.contains("busy")) return; b.classList.add("busy");
@@ -3147,12 +3170,13 @@ async function restoreBackup(d){
     if(!(st.cats&&st.cats.exp&&st.cats.inc)) st.cats=JSON.parse(JSON.stringify(DEFAULT_CATS));
     { const al=normAccts(st.accts); if(al) st.accts=al; else delete st.accts; }
     { const mb=normMb(st.mb); if(mb) st.mb=mb; else delete st.mb; }
+    let attFail=false; try{ for(const [k,v] of Object.entries(d.att||{})) await ATT.put(k,v); }catch(e){ attFail=true; }
     for(const [k,items] of Object.entries(d.months)) await Store.putItems(k,items);
     if(Object.keys(d.owe).length) await Store.putItems("owe",d.owe);
     S.settings=st; await Store.saveSettings(st);
     try{ if(d.prefs.lastAcct) localStorage.setItem("ririzhang:lastAcct",d.prefs.lastAcct); if(document.getElementById("modelSeg")&&d.prefs.model&&/^claude-[a-z0-9-]+$/.test(d.prefs.model)) localStorage.setItem("rzo:model",d.prefs.model); }catch(e){}
     recDone.clear(); AI.pending=[]; ZS.old=null; ZS.mode=false; ZS.open=false;
-    celebrate(); toast("已還原 "+d.n+" 筆"); render();
+    celebrate(); toast("已還原 "+d.n+" 筆"+(attFail?"，但照片沒有還原成功":""),attFail?4000:2000); render();
   }catch(e){ toast("還原失敗"); }
   b.classList.remove("busy");
 }
@@ -3163,6 +3187,7 @@ async function bkPreview(d,raw){
   const rows=[["備份時間",at&&!isNaN(at)?at.getFullYear()+"/"+(at.getMonth()+1)+"/"+at.getDate()+" "+p2(at.getHours())+":"+p2(at.getMinutes()):"不知道"],
     ["帳目",d.n+" 筆"],["期間",ks.length?ym(ks[0])+(ks.length>1?" – "+ym(ks[ks.length-1]):""):"—"],
     ["每月預算",(st.budget?"NT$"+fmt(st.budget):"未設定")+(st.mb&&Object.keys(st.mb).length?" · 另設 "+Object.keys(st.mb).length+" 個月":"")],["固定收支",(st.rec||[]).length+" 筆"],["分期",(st.inst||[]).length+" 組"],["旅行",(st.trips||[]).length+" 趟"],["代墊還沒還",owe+" 筆"]];
+  { const n=Object.keys(d.att||{}).length; if(n) rows.push(["照片",n+" 張"]); }
   if(raw&&raw.ver) rows.push(["備份的 App 版本","v"+raw.ver]);
   openPanel("還原備份",b=>{
     const c=el("div","p-card"); rows.forEach(([l,v])=>{ const r=el("div","rb-r"); r.append(el("span","",l),el("b","",v)); c.append(r); }); b.append(c);
@@ -3212,7 +3237,7 @@ async function importFile(f){
       S.settings={budget:0,cats:JSON.parse(JSON.stringify(DEFAULT_CATS)),rec:[],since:null,cb:{},trips:[],inst:[]};
       await Store.saveSettings(S.settings);
       CH.msgs=[]; CATAI.m={}; try{ localStorage.removeItem("ririzhang:chat"); localStorage.removeItem("ririzhang:catAI"); }catch(e){}
-      await Store.wipe(keys);
+      await Store.wipe(keys); await ATT.clear();
       recDone.clear(); AI.pending=[]; ZS.old=null; ZS.mode=false; ZS.open=false;
       try{ Object.keys(localStorage).filter(k=>k.startsWith("ririzhang:recap:")||k==="ririzhang:lastAcct").forEach(k=>localStorage.removeItem(k)); }catch(e){}
       render(); toast("已清除");
@@ -3222,8 +3247,68 @@ async function importFile(f){
 }
 $("#importIn").addEventListener("change",e=>{ const f=e.target.files&&e.target.files[0]; e.target.value=""; if(f) importFile(f); });
 
+/* ---------- 照片附件：只存在這台裝置的 IndexedDB，帳目裡只記編號 ---------- */
+const ATT_MAX=3;
+const ATT={p:null,
+  open(){ if(!this.p){ this.p=new Promise((res,rej)=>{ const r=indexedDB.open("ririzhang-att",1); r.onupgradeneeded=()=>r.result.createObjectStore("p"); r.onsuccess=()=>res(r.result); r.onerror=()=>rej(r.error); }); this.p.catch(()=>{ this.p=null; }); } return this.p; },
+  async tx(mode,fn){ const db=await this.open(); return new Promise((res,rej)=>{ const t=db.transaction("p",mode), r=fn(t.objectStore("p")); t.oncomplete=()=>res(r&&r.result); t.onerror=t.onabort=()=>rej(t.error); }); },
+  get(id){ return this.tx("readonly",s=>s.get(id)); },
+  put(id,v){ return this.tx("readwrite",s=>s.put(v,id)); },
+  del(ids){ return ids&&ids.length?this.tx("readwrite",s=>{ ids.forEach(i=>s.delete(i)); }).catch(()=>{}):Promise.resolve(); },
+  clear(){ return this.tx("readwrite",s=>{ s.clear(); }).catch(()=>{}); }
+};
+const attData=v=>typeof v==="string"&&/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+\/]+=*$/.test(v);
+async function attShrink(f){
+  const src=await new Promise((res,rej)=>{ const r=new FileReader(); r.onload=()=>res(r.result); r.onerror=()=>rej(r.error); r.readAsDataURL(f); });
+  const img=new Image(); img.src=src; await img.decode();
+  const k=Math.min(1,1400/Math.max(img.naturalWidth,img.naturalHeight)), c=document.createElement("canvas");
+  c.width=Math.max(1,Math.round(img.naturalWidth*k)); c.height=Math.max(1,Math.round(img.naturalHeight*k));
+  const g=c.getContext("2d"); g.fillStyle="#fff"; g.fillRect(0,0,c.width,c.height); g.drawImage(img,0,0,c.width,c.height);
+  const out=c.toDataURL("image/jpeg",.72); if(!attData(out)) throw new Error("encode"); return out;
+}
+/* 表單關掉時，這次新加但沒存進帳目的照片要丟掉 */
+function attDiscard(){ ATT.del(F.attNew); F.attNew=[]; F.attBusy=0; F.attTok=(F.attTok||0)+1; }
+/* 存檔時：回傳要記在帳目上的編號，順手刪掉被移除的 */
+function attCommit(){ const keep=(F.att||[]).slice(); ATT.del((F.att0||[]).concat(F.attNew||[]).filter(id=>!keep.includes(id))); F.attNew=[]; return keep.length?keep:null; }
+function attLost(){ if((F.att||[]).length) toast("照片沒有存：這筆沒有留下帳目",3000); F.att=[]; attCommit(); }
+function drawAtt(){
+  const b=$("#fAtt"), n=(F.att||[]).length, row=$("#attRow");
+  b.hidden=!window.indexedDB; b.setAttribute("aria-pressed",n>0); b.querySelector("span").textContent=n?"照片 "+n:"照片";
+  row.replaceChildren(); row.hidden=!(n||F.attBusy);
+  (F.att||[]).forEach((id,i)=>{
+    const w=el("div","att"), th=el("button","th"), x=el("button","rm"); th.type="button"; x.type="button";
+    th.setAttribute("aria-label","看第 "+(i+1)+" 張照片"); x.setAttribute("aria-label","移除第 "+(i+1)+" 張照片");
+    x.innerHTML='<svg width="11" height="11" viewBox="0 0 20 20" fill="none"><path d="m5 5 10 10M15 5 5 15" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"/></svg>';
+    x.onclick=()=>{ F.att=F.att.filter(a=>a!==id); drawAtt(); };
+    ATT.get(id).then(v=>{
+      if(attData(v)){ const img=new Image(); img.alt=""; img.src=v; th.append(img); th.onclick=()=>attView(v); }
+      else { th.textContent="不在這台"; th.onclick=()=>toast("這張照片存在當初加它的那台裝置上",3000); }
+    }).catch(()=>{ th.textContent="讀不到"; });
+    w.append(th,x); row.append(w);
+  });
+  if(F.attBusy){ const w=el("div","att"); w.setAttribute("aria-label","照片處理中"); w.append(el("div","th wait")); row.append(w); }
+}
+function attView(v){ $("#attImg").src=v; $("#attv").hidden=false; $("#attX").focus({preventScroll:true}); }
+function attHide(){ $("#attv").hidden=true; $("#attImg").removeAttribute("src"); }
+$("#attv").onclick=attHide;
+$("#fAtt").onclick=()=>{ if((F.att||[]).length>=ATT_MAX){ toast("一筆最多 "+ATT_MAX+" 張"); return; } $("#attIn").click(); };
+$("#attIn").addEventListener("change",async e=>{
+  const files=[...(e.target.files||[])]; e.target.value=""; if(!files.length) return;
+  const tok=F.attTok, room=ATT_MAX-F.att.length;
+  if(files.length>room) toast("一筆最多 "+ATT_MAX+" 張");
+  F.attBusy++; drawAtt();
+  for(const f of files.slice(0,room)){
+    try{
+      const data=await attShrink(f), id="p"+uid(); await ATT.put(id,data);
+      if(tok!==F.attTok||F.att.length>=ATT_MAX){ ATT.del([id]); if(tok!==F.attTok) return; continue; }
+      F.att.push(id); F.attNew.push(id); drawAtt();
+    }catch(err){ if(tok!==F.attTok) return; toast("照片讀不進來或存不下"); }
+  }
+  F.attBusy--; drawAtt();
+});
+
 /* ---------- sheet ---------- */
-const F={editing:null,draft:null,type:"exp",cat:null,acct:"現金",expr:"",armed:false,pre:false,autoNote:false,rep:false,lines:null};
+const F={editing:null,draft:null,type:"exp",cat:null,acct:"現金",expr:"",armed:false,pre:false,autoNote:false,rep:false,lines:null,att:[],att0:[],attNew:[],attTok:0,attBusy:0};
 function drawLnBtn(){
   const b=$("#fLines"), L=F.lines||[]; b.classList.toggle("on",L.length>0);
   if(L.length) $("#fLinesN").textContent=L.filter(l=>l.on).length+" / "+L.length;
@@ -3334,13 +3419,14 @@ function openSheet(item,pre,isDraft){
   F.inst=null;
   { const ip=item&&item.inst&&instPlan(item.inst.g);
     if(ip){ F.inst={n:ip.n,r:+ip.r||0}; F.expr=String(ip.t); F.cat=ip.cat; F.acct=ip.acct||"現金"; $("#fDate").value=ip.s; $("#fNote").value=ip.note||""; F.owe=null; F.fx=null; } }
+  { const ip=F.inst&&item&&item.inst&&instPlan(item.inst.g); attDiscard(); F.att0=((ip?ip.att:item&&item.att)||[]).slice(); F.att=F.att0.slice(); drawAtt(); }
   F.delL=F.inst?"刪除全部 "+F.inst.n+" 期":item&&linkedPlans(item).length?"刪除（含分期）":"刪除";
   $("#delRow").hidden=!item; const db=$("#delBtn"); db.textContent=F.delL; db.classList.remove("arm");
   drawCats(); drawOweBox(); drawInstBox(); drawX(); drawDq();
   const sh=$("#sheet"),sc=$("#scrim"); sh.hidden=false; sc.hidden=false; sh.scrollTop=0;
   requestAnimationFrame(()=>requestAnimationFrame(()=>{ sh.classList.add("on"); sc.classList.add("on"); }));
 }
-function closeSheet(){ F.shut=true; const sh=$("#sheet"),sc=$("#scrim"); sh.classList.remove("on"); sc.classList.remove("on"); setTimeout(()=>{ if(!sh.classList.contains("on")){ sh.hidden=true; sc.hidden=true; } },420); }
+function closeSheet(){ F.shut=true; attDiscard(); attHide(); const sh=$("#sheet"),sc=$("#scrim"); sh.classList.remove("on"); sc.classList.remove("on"); setTimeout(()=>{ if(!sh.classList.contains("on")){ sh.hidden=true; sc.hidden=true; } },420); }
 function celebrate(){
   if(reduce) return;
   const d=document.createElement("div"); d.className="done";
@@ -3350,6 +3436,7 @@ function celebrate(){
 }
 function save(){
   if(F.shut) return; // 連點兩下：第一下已經存好關掉了
+  if(F.attBusy){ toast("照片還在處理，等一下再按"); return; }
   const T=totalNT(), oweA=oweNT(), amount=T-oweA;
   if(T>0||(F.lines||[]).length) ensurePend(F.type,F.cat);
   const wholeInst=F.inst&&F.inst.n>=2&&F.type!=="inc", liOK=F.type==="exp"&&!F.fx&&!wholeInst, oldL=F.editing?(F.editing.lines||[]):[];
@@ -3358,6 +3445,7 @@ function save(){
     const date=$("#fDate").value||todayStr(), ed=F.editing;
     syncLineInst(F.lines,{date,cat:F.cat,acct:F.acct,trip:F.trip||"",note:$("#fNote").value.trim()},oldL);
     if(ed){ const pp=ed.inst&&instPlan(ed.inst.g); if(pp) instDrop(pp); else delItem(ed); }
+    attLost();
     if(F.draft){ const k=AI.pending.indexOf(F.draft); if(k>=0) AI.pending.splice(k,1); renderAI(); }
     closeSheet(); celebrate(); render(); return;
   }
@@ -3366,6 +3454,7 @@ function save(){
   const edP=ed&&ed.inst?instPlan(ed.inst.g):null;
   if(F.inst&&F.inst.n>=2&&F.type!=="inc"){
     const p={g:edP?edP.g:uid().slice(-8),n:F.inst.n,t:T,r:+F.inst.r||0,s:date,cat:F.cat,acct:F.acct,note:$("#fNote").value.trim(),lines:syncLineInst((F.lines||[]).map(l=>Object.assign({},l,{i:0})),{},oldL).lines,trip:F.trip||"",ts:edP?(edP.ts||Date.now()):Date.now()};
+    { const a=attCommit(); if(a) p.att=a; }
     const bB=budgetBefore(F.cat,date,ed?ed.id:"");
     if(edP) instRemove(edP); else if(ed) delItem(ed);
     if(ed&&ed.rid) S.settings.rec=(S.settings.rec||[]).filter(x=>x.id!==ed.rid);
@@ -3380,7 +3469,7 @@ function save(){
   }
   if(edP){ instDrop(edP); ed=null; }
   if(amount<=0){ if(ed) delItem(ed); if(F.draft){ const k=AI.pending.indexOf(F.draft); if(k>=0) AI.pending.splice(k,1); renderAI(); }
-    oweOnly(F.owe.who,oweA,$("#fNote").value.trim()||F.cat,date); closeSheet(); celebrate(); render(); return; }
+    attLost(); oweOnly(F.owe.who,oweA,$("#fNote").value.trim()||F.cat,date); closeSheet(); celebrate(); render(); return; }
   const bBefore=F.type==="exp"?budgetBefore(F.cat,date,ed?ed.id:""):null;
   const lines=syncLineInst(liOK?F.lines:(F.lines||[]).map(l=>Object.assign({},l,{i:0})),{date,cat:F.cat,acct:F.acct,trip:F.trip||"",note:$("#fNote").value.trim()},oldL).lines;
   const item={id:ed?ed.id:uid(),type:F.type,amount,cat:F.cat,acct:F.acct,date,note:$("#fNote").value.trim(),ts:ed?(ed.ts||Date.now()):Date.now(),rid:"",del:0,lines,owe:oweA?{who:F.owe.who,a:oweA}:null,fx:F.fx?{c:F.fx,a:Math.max(0,evalExpr(F.expr)),r:fxRate()}:null,trip:F.trip||"",ord:ed&&ed.date===date&&ed.ord!=null?ed.ord:null,spread:F.spr&&(sprOK()||(ed&&ed.spread&&ed.date===date&&F.type==="exp"&&!F.rep))?1:0};
@@ -3398,6 +3487,7 @@ function save(){
   if(ed&&(ed.id!==item.id||keyOf(ed.date)!==keyOf(date))) delItem(ed);
   const fixCat=!ed&&!F.catLock&&F.catBy!=="ai"&&F.catBy!=="sure"&&!F.rep&&AI.s&&item.note.length>=2&&!catSure(item.type,item.note);
   if(F.catLock&&item.note) catLearn(item.type,item.note,item.cat);
+  { const a=attCommit(); if(a) item.att=a; }
   recDone.add(item.id); addItem(item);
   if(fixCat) catFixLater(item);
   if(ruleChange){ S.settings.rec=rules; Store.saveSettings(S.settings).catch(()=>{}); }
@@ -3521,6 +3611,7 @@ $("#fab").onclick=()=>openSheet(null);
 $("#closeSheet").onclick=closeSheet; $("#scrim").onclick=closeSheet;
 document.addEventListener("keydown",e=>{
   if(DR.on){ if(e.key==="Escape") dragEnd(); return; }
+  if(!$("#attv").hidden){ if(e.key==="Escape") attHide(); return; }
   if(!$("#psheet").hidden){ if(e.key==="Escape") closePanel(); return; }
   if(!$("#story").hidden){
     if(e.key==="Escape") closeRecap();
@@ -3759,7 +3850,7 @@ function instTotal(p){ const r=+p.r||0; if(!(r>0)||!(p.n>=2)) return p.t; const 
 function instItems(p){
   const out=[], T=instTotal(p);
   for(let j=1;j<=p.n;j++){ const date=instDate(p.s,j);
-    out.push({id:"i"+p.g+"-"+j,type:"exp",amount:instAmt(T,p.n,j),cat:p.cat,acct:p.acct||"現金",date,note:p.note||"",ts:j===1?(p.ts||Date.now()):new Date(date+"T09:00:00").getTime(),rid:"",del:0,lines:j===1?(p.lines||[]):[],owe:null,fx:null,trip:j===1?(p.trip||""):"",ord:null,inst:{g:p.g,n:p.n,k:j}}); }
+    out.push({id:"i"+p.g+"-"+j,type:"exp",amount:instAmt(T,p.n,j),cat:p.cat,acct:p.acct||"現金",date,note:p.note||"",ts:j===1?(p.ts||Date.now()):new Date(date+"T09:00:00").getTime(),rid:"",del:0,lines:j===1?(p.lines||[]):[],owe:null,fx:null,trip:j===1?(p.trip||""):"",att:j===1&&p.att?p.att:null,ord:null,inst:{g:p.g,n:p.n,k:j}}); }
   return out;
 }
 function instAdd(p){ instItems(p).forEach(it=>addItem(it)); }
@@ -4800,7 +4891,7 @@ document.addEventListener("keydown",e=>{ if(e.key==="Escape"&&!$("#chat").hidden
 function syncAIEntry(){ const on=!!AI.s; $("#aiBtn").hidden=!on; $("#aiReport").hidden=!on||!S.items.length; $("#aiRec").hidden=!on; }
 
 /* ---------- boot ---------- */
-const APP_VER="1.34.0";
+const APP_VER="1.35.0";
 $("#appVer").textContent="日日帳 v"+APP_VER;
 try{ ["rz:vlog","rzo:sr","ririzhang:siri"].forEach(k=>localStorage.removeItem(k)); sessionStorage.removeItem("rz:srdead"); }catch(e){}
 { const box=$("#accPick"), cur=document.documentElement.dataset.accent||"";
