@@ -949,7 +949,10 @@ html[data-v="set"] .hero.hero-moving>:not(.hero-surface){visibility:hidden}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;transition-delay:0s!important;animation-delay:0s!important;scroll-behavior:auto!important}}
 
 /* ---------- v9 ---------- */
-.meta{grid-template-columns:auto auto 1fr}
+.meta{grid-template-columns:minmax(0,1.4fr) auto minmax(0,1fr)}
+.meta .input{min-width:0;padding-inline:10px}
+#fDate::-webkit-date-and-time-value{min-width:0;margin:0;text-align:left}
+#fDate::-webkit-datetime-edit{padding:0}
 .dq{height:42px;padding:0 11px;border-radius:var(--r-sm);background:var(--soft);color:var(--muted);font-size:13px;white-space:nowrap;transition:transform .2s var(--spring),color .2s}
 .dq:active{transform:scale(.92)}
 .daily{position:relative;overflow:hidden;min-width:104px;transition:color .3s}
@@ -5264,7 +5267,7 @@ document.addEventListener("keydown",e=>{ if(e.key==="Escape"&&!$("#chat").hidden
 function syncAIEntry(){ const on=!!AI.s; $("#aiBtn").hidden=!on; $("#aiReport").hidden=!on||!S.items.length; $("#aiRec").hidden=!on; }
 
 /* ---------- boot ---------- */
-const APP_VER="1.39.1";
+const APP_VER="1.39.2";
 $("#appVer").textContent="日日帳 v"+APP_VER;
 try{ ["rz:vlog","rzo:sr","ririzhang:siri"].forEach(k=>localStorage.removeItem(k)); sessionStorage.removeItem("rz:srdead"); }catch(e){}
 { const box=$("#accPick"), cur=document.documentElement.dataset.accent||"";
