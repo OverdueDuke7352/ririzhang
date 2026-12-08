@@ -269,7 +269,8 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
 .cell.sel .dv{color:var(--bg);opacity:.75}
 .cell.sel.today .dn{color:var(--bg)}
 .cell:active{transform:scale(.9)}
-.cal.anim .cell{animation:pop .4s var(--spring) both;animation-delay:calc(var(--i) * 12ms)}
+.cal.anim .cell{animation:fadeUp 230ms var(--ease) both;animation-delay:calc(min(var(--i),8) * 9ms)}
+.stage.from-l .cal.anim .cell,.stage.from-r .cal.anim .cell{animation:none}
 @keyframes pop{from{opacity:0;transform:scale(.6)}to{opacity:1;transform:none}}
 
 /* stats */
@@ -427,7 +428,10 @@ html[data-v="cal"] .h-total small,html[data-v="stats"] .h-total small{font-size:
 html[data-v="cal"] .h-pills,html[data-v="stats"] .h-pills{grid-column:2;grid-row:1/3;justify-content:flex-end;flex-wrap:nowrap;gap:6px}
 html[data-v="cal"] .pill,html[data-v="stats"] .pill{flex:0 1 auto;padding:6px 10px;border-radius:var(--r-sm)}
 html[data-v="cal"] .pill b,html[data-v="stats"] .pill b{font-size:15px}
-html[data-v="set"] .hero{display:none}
+html[data-v="set"] .hero{height:0;padding:0;visibility:hidden;opacity:0}
+.hero.morphing{animation:none}
+.hero.morphing{align-content:start}
+.hero.morphing .h-label,.hero.morphing .h-total,.hero.morphing .h-pills{transform-origin:top left}
 /* insights scroll sideways instead of stacking */
 #insights{display:flex!important;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;padding:2px 2px 6px;margin:0 -2px}
 #insights::-webkit-scrollbar{display:none}
@@ -2209,7 +2213,13 @@ function renderCal(){
     if(ds===S.selDay) c.classList.add("sel");
     c.innerHTML='<span class="dn">'+d+'</span><span class="dv">'+(v?(v>=10000?(v/1000).toFixed(0)+"k":fmt(v)):"&nbsp;")+'</span>'+(zero?'<svg class="zst" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.3-4.1 5.9-.8z"/></svg>':"");
     c.setAttribute("aria-label",(S.m)+"月"+d+"日"+(v?" 支出 "+fmt(v):"")+(kx?kx.ok?" 沒超支":" 超支":""));
-    c.onclick=()=>{ S.selDay=ds; renderCal(); };
+    c.onclick=()=>{
+      if(S.selDay===ds) return;
+      const direction=ds>S.selDay?1:-1;
+      g.querySelector(".sel")?.classList.remove("sel");
+      c.classList.add("sel"); S.selDay=ds;
+      renderCalDay(direction);
+    };
     g.append(c);
   }
   C.append(w,g);
@@ -2234,11 +2244,19 @@ function renderCal(){
     drawZp();
   } else { Z.replaceChildren(); ZS.mode=false; ZS.open=false; drawZp(); }
   C.classList.toggle("zmode",ZS.mode);
+  renderCalDay();
+}
+function renderCalDay(direction=0){
   const DL=$("#dayList"); DL.replaceChildren();
   const items=S.items.filter(i=>i.date===S.selDay);
   if(!S.loaded) return;
-  if(!items.length){ DL.append(emptyArt("這天沒有紀錄")); return; }
-  DL.classList.add("anim"); dayGroups(items,DL);
+  DL.classList.toggle("anim",!direction);
+  if(!items.length) DL.append(emptyArt("這天沒有紀錄"));
+  else dayGroups(items,DL);
+  if(!direction||reduce) return;
+  DL._motion?.cancel();
+  DL._motion=DL.animate([{opacity:.55,transform:"translateX("+(direction*9)+"px)"},{opacity:1,transform:"none"}],
+    {duration:240,easing:"cubic-bezier(.22,1,.36,1)"});
 }
 
 function renderStats(){
@@ -2870,15 +2888,82 @@ function closeRecap(){ $("#story").hidden=true; $("#stCf").replaceChildren(); do
 })();
 
 /* ---------- nav ---------- */
+const summaryCard=$(".hero");
+const summaryParts=[...summaryCard.querySelectorAll(".h-label,.h-total,.h-pills")];
+const summaryExtras=[...summaryCard.querySelectorAll(".coins,.h-budget,.h-trip")];
+let summaryMotion=[];
+function summaryFrame(captureExtras=false){
+  const r=summaryCard.getBoundingClientRect(), style=getComputedStyle(summaryCard);
+  const parts=summaryParts.map(part=>{ const p=part.getBoundingClientRect(); return {x:p.left-r.left,y:p.top-r.top,height:p.height}; });
+  const extras=captureExtras?summaryExtras.flatMap(part=>{
+    const box=part.getBoundingClientRect(), appearance=getComputedStyle(part);
+    if(!box.height||!box.width||+appearance.opacity===0) return [];
+    const copy=part.cloneNode(true);
+    copy.removeAttribute("id"); copy.querySelectorAll("[id]").forEach(node=>node.removeAttribute("id"));
+    copy.inert=true; copy.setAttribute("aria-hidden","true");
+    Object.assign(copy.style,{
+      display:appearance.display,position:"absolute",pointerEvents:"none",margin:"0",right:"auto",
+      left:box.left-r.left+"px",top:box.top-r.top+"px",width:box.width+"px",height:box.height+"px"
+    });
+    return [{copy,opacity:appearance.opacity}];
+  }):[];
+  const card={
+    height:r.height+"px", borderRadius:style.borderRadius, opacity:style.visibility==="hidden"?0:+style.opacity,
+    paddingTop:style.paddingTop, paddingBottom:style.paddingBottom
+  };
+  return {card,parts,extras};
+}
+function moveSummary(before){
+  const after=summaryFrame();
+  const {card:oldCard,parts:oldParts,extras:outgoing}=before, {card:newCard,parts:newParts}=after;
+  if(oldCard.height===newCard.height&&oldCard.borderRadius===newCard.borderRadius&&oldCard.opacity===newCard.opacity) return;
+  if(oldCard.opacity>0&&newCard.opacity>0){
+    oldCard.paddingTop=newCard.paddingTop;
+    oldCard.paddingBottom=newCard.paddingBottom;
+  }
+  const options={duration:360,easing:"cubic-bezier(.22,1,.36,1)"};
+  const surface=summaryCard.animate([{...oldCard,visibility:"visible"},{...newCard,visibility:"visible"}],options);
+  const moving=[surface];
+  outgoing.forEach(({copy,opacity})=>{
+    summaryCard.append(copy);
+    const fade=copy.animate([{opacity},{opacity:0,translate:"0 -10px"}],{duration:170,easing:options.easing,fill:"forwards"});
+    fade.onfinish=fade.oncancel=()=>copy.remove();
+    moving.push(fade);
+  });
+  if(oldCard.opacity>0&&newCard.opacity>0){
+    summaryParts.forEach((part,i)=>{
+      const a=oldParts[i], b=newParts[i]; if(!a.height||!b.height) return;
+      const scale=i===1?a.height/b.height:1;
+      moving.push(part.animate([
+        {transform:"translate("+(a.x-b.x)+"px,"+(a.y-b.y)+"px) scale("+scale+")"},
+        {transform:"none"}
+      ],options));
+    });
+  }
+  if(S.view==="list"){
+    summaryExtras.filter(part=>part.getClientRects().length).forEach(part=>moving.push(part.animate(
+      [{opacity:0,translate:"0 -6px"},{opacity:0,offset:.2},{opacity:1,translate:"0 0"}],options)));
+  }
+  summaryMotion=moving;
+  surface.onfinish=()=>{ if(summaryMotion===moving) summaryMotion=[]; };
+}
 function go(view,live){
   if(view===S.view) return;
+  const previous=S.view, before=reduce?null:summaryFrame(previous==="list"&&(view==="cal"||view==="stats"));
+  summaryMotion.forEach(animation=>animation.cancel());
+  summaryMotion=[];
+  summaryCard.classList.add("morphing");
   S.view=view; S.anim=!live;
-  ["list","cal","stats","set"].forEach(v=>{ const e=$("#view-"+v); e.hidden=v!==view; if(v===view){ e.className=live?"stage live":"stage"; } });
+  const views=["list","cal","stats","set"];
+  const direction=views.indexOf(view)>views.indexOf(previous)?"from-r":"from-l";
+  views.forEach(v=>{ const e=$("#view-"+v); e.hidden=v!==view; if(v===view) e.className="stage "+(live?"live":direction); });
   document.querySelectorAll(".tab").forEach(t=>t.dataset.view===view?t.setAttribute("aria-current","page"):t.removeAttribute("aria-current"));
   document.documentElement.dataset.v=view;
   if(!live) syncLens(true);
   ["#quick","#recapS","#oweCard","#insights","#tools"].forEach(s=>delete $(s).dataset.sig);
   render(); window.scrollTo({top:0,behavior:"instant"});
+  summaryCard.inert=view==="set";
+  if(before) moveSummary(before);
 }
 function syncLens(move){
   const L=$("#tlens"), t=document.querySelector('.tab[aria-current="page"]'); if(!L||!t) return;
@@ -4542,9 +4627,9 @@ function commitMove(it,date,ids){
 /* ---------- swipe down to dismiss ---------- */
 function scrollBox(t,root){ for(let n=t;n&&n!==root;n=n.parentElement){ if(n.scrollHeight>n.clientHeight+1){ const oy=getComputedStyle(n).overflowY; if(oy==="auto"||oy==="scroll") return n; } } return root; }
 function sheetSwipe(sh,sc,close){
-  let y0=0,x0=0,t0=0,dy=0,height=1,on=false,ok=false,eat=false,frame=0;
+  let y0=0,x0=0,dy=0,height=1,on=false,ok=false,eat=false,frame=0,lastY=0,lastTime=0,velocity=0;
   const paint=()=>{ frame=0; sh.style.transform="translate3d(0,"+dy+"px,0)"; sc.style.opacity=String(Math.max(0,1-dy/height)); };
-  const begin=(x,y,tg)=>{ y0=y; x0=x; t0=performance.now(); dy=0; on=false; ok=sh.scrollTop<=0&&scrollBox(tg,sh).scrollTop<=0; };
+  const begin=(x,y,tg)=>{ y0=lastY=y; x0=x; lastTime=performance.now(); dy=velocity=0; on=false; ok=sh.scrollTop<=0&&scrollBox(tg,sh).scrollTop<=0; };
   const move=(x,y,e)=>{
     if(!ok) return; const d=y-y0, dx=x-x0;
     if(!on){
@@ -4552,11 +4637,15 @@ function sheetSwipe(sh,sc,close){
       else if(Math.abs(d)>8||Math.abs(dx)>8){ ok=false; return; } else return;
     }
     if(e.cancelable) e.preventDefault();
-    dy=Math.max(0,d); if(!frame) frame=requestAnimationFrame(paint);
+    const t=performance.now(), dt=t-lastTime;
+    if(dt>0) velocity=.55*velocity+.45*(y-lastY)/dt;
+    lastY=y; lastTime=t; dy=Math.max(0,d);
+    if(!frame) frame=requestAnimationFrame(paint);
   };
   const end=e=>{
     ok=false; if(!on) return; on=false; eat=true; setTimeout(()=>{ eat=false; },80);
-    const v=dy/Math.max(1,performance.now()-t0), shut=!e.type.endsWith("cancel")&&(dy>height*.22||(v>.45&&dy>36));
+    const projected=performance.now()-lastTime<90?Math.max(0,velocity)*100:0;
+    const shut=!e.type.endsWith("cancel")&&(dy>height*.22||(dy>36&&dy+projected>height*.24));
     cancelAnimationFrame(frame); frame=0;
     sh.classList.remove("drag"); sc.classList.remove("drag"); sc.style.opacity=""; sh.style.transform=""; if(shut) close();
   };
@@ -4985,7 +5074,7 @@ document.addEventListener("keydown",e=>{ if(e.key==="Escape"&&!$("#chat").hidden
 function syncAIEntry(){ const on=!!AI.s; $("#aiBtn").hidden=!on; $("#aiReport").hidden=!on||!S.items.length; $("#aiRec").hidden=!on; }
 
 /* ---------- boot ---------- */
-const APP_VER="1.37.0";
+const APP_VER="1.38.0";
 $("#appVer").textContent="日日帳 v"+APP_VER;
 try{ ["rz:vlog","rzo:sr","ririzhang:siri"].forEach(k=>localStorage.removeItem(k)); sessionStorage.removeItem("rz:srdead"); }catch(e){}
 { const box=$("#accPick"), cur=document.documentElement.dataset.accent||"";
@@ -5015,7 +5104,7 @@ function barsIdle(){
   const w=$("#barsCard .bw"); if(w){ w.classList.remove("on"); w.querySelectorAll("rect.b.on").forEach(b=>b.classList.remove("on")); }
   const r=$("#barsRd"); r.className="rd idle"; r.replaceChildren();
 }
-{ const bc=$("#barsCard"); let st=null, last=-1, tm=0;
+{ const bc=$("#barsCard"); let st=null, last=-1, tm=0, frame=0, nextX=0;
   const show=x=>{
     const d=bc._sc, w=bc.querySelector(".bw"), svg=w&&w.querySelector("svg"); if(!d||!svg) return;
     const r=svg.getBoundingClientRect(), k=r.width/d.W, i=Math.max(0,Math.min(d.last-1,Math.floor(((x-r.left)/k-d.pl)/d.cw)));
@@ -5029,11 +5118,13 @@ function barsIdle(){
     rd.replaceChildren(el("small","",d.ym[1]+"/"+(i+1)+"（"+wd+"）"+(L.length?"・"+(L[0].note||L[0].cat)+(L.length>1?" 等 "+L.length+" 筆":""):"・沒有支出")),el("b","","NT$"+fmt(v)));
     try{ navigator.vibrate&&navigator.vibrate(3); }catch(_){}
   };
-  const idle=()=>{ last=-1; barsIdle(); };
+  const schedule=x=>{ nextX=x; if(!frame) frame=requestAnimationFrame(()=>{ frame=0; show(nextX); }); };
+  const idle=()=>{ cancelAnimationFrame(frame); frame=0; last=-1; barsIdle(); };
   bc.addEventListener("pointerdown",e=>{ if(!e.target.closest(".bw")||e.button>0) return; st={id:e.pointerId,t:e.pointerType,x:e.clientX,y:e.clientY,at:Date.now(),far:false}; show(e.clientX); });
-  bc.addEventListener("pointermove",e=>{ if(st&&e.pointerId===st.id){ if(Math.abs(e.clientX-st.x)>8||Math.abs(e.clientY-st.y)>8) st.far=true; show(e.clientX); } else if(!st&&e.pointerType==="mouse"&&e.target.closest(".bw")) show(e.clientX); });
+  bc.addEventListener("pointermove",e=>{ if(st&&e.pointerId===st.id){ if(Math.abs(e.clientX-st.x)>8||Math.abs(e.clientY-st.y)>8) st.far=true; schedule(e.clientX); } else if(!st&&e.pointerType==="mouse"&&e.target.closest(".bw")) schedule(e.clientX); });
   const up=e=>{ if(!st||e.pointerId!==st.id) return; const s=st, t=s.t; st=null;
     if(e.type==="pointercancel"){ idle(); return; }
+    cancelAnimationFrame(frame); frame=0; show(e.clientX);
     // 輕點一下（沒有滑動）就打開那天的明細
     const d=bc._sc;
     if(d&&!s.far&&Date.now()-s.at<400&&last>=0&&(d.byDay[last+1]||[]).length){ const n=last+1, m=d.ym[1]; idle(); openDetail(m+"/"+n+" 的支出",()=>S.items.filter(i=>i.type!=="inc"&&+i.date.slice(8,10)===n)); return; }
