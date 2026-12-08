@@ -1156,7 +1156,16 @@ button.p-row{width:100%;text-align:left}
   box-shadow:inset 0 1px 0 var(--gl-rim),0 1px 2px rgba(0,0,0,.08),0 4px 10px -4px rgba(0,0,0,.18)}
 .x,.sbtn,.month{box-shadow:inset 0 1px 0 var(--gl-rim),var(--shadow)}
 .x:active{transform:scale(.86)}
-.daily.over{color:#C42B22}.daily.over .dbar i{background:#C42B22}@media (max-width:360px){.daily{min-width:0;padding:8px 10px}.daily b{font-size:20px}}</style>
+.daily.over{color:#C42B22}.daily.over .dbar i{background:#C42B22}@media (max-width:360px){.daily{min-width:0;padding:8px 10px}.daily b{font-size:20px}}.bk-links{display:flex;justify-content:center;gap:4px;margin-top:4px}.bk-links .csvl{margin:0;min-height:44px;padding:0 12px}
+.tab.due::after{content:"";position:absolute;top:7px;left:calc(50% + 7px);width:8px;height:8px;border-radius:50%;background:var(--gold);box-shadow:0 0 0 2px var(--surface)}
+.acd-h em.due::before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--gold);margin-right:6px;vertical-align:1px}
+.rb-r{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:11px 0;font-size:15px}.rb-r+.rb-r{border-top:1px solid var(--line)}.rb-r span{color:var(--muted)}.rb-r b{font-family:var(--f-num);font-weight:600;text-align:right}
+.rb-w,.rb-n,.rb-ok,.bk-note{margin:12px 2px 0;font-size:13px;line-height:1.55}
+.rb-w{padding:10px 12px;border-radius:var(--r-sm);background:color-mix(in srgb,var(--gold) 20%,var(--surface));color:var(--ink);margin-left:0;margin-right:0}
+.rb-n{color:var(--muted)}.rb-ok{color:var(--inc);font-weight:600}.bk-note{color:var(--muted)}
+.bk-err{margin:10px 2px 0;font-size:13px;color:var(--spend);font-weight:600}
+.bk-pw{display:block;width:100%;margin-top:10px}
+</style>
 
 <div class="wrap">
   <header class="top">
@@ -1253,7 +1262,7 @@ button.p-row{width:100%;text-align:left}
         <section class="acd" data-k="data"><button class="acd-h" aria-expanded="false"><i data-ic="down" data-c="11"></i><b>資料</b><em id="sumData"></em><svg class="chev" width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="m6 3 5 5-5 5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button><div class="acd-b"><div class="acd-in"><div class="acd-p"><button class="btn wide" id="exportBtn"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>匯出備份</button>
       <button class="btn wide ghost" id="importBtn" style="margin-top:10px"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V4M7 9l5-5 5 5M5 20h14"/></svg><span>匯入備份</span></button>
       <input type="file" id="importIn" accept=".json,application/json,.csv,text/csv" hidden>
-      <button class="csvl" id="csvBtn">匯出 CSV</button>
+      <div class="bk-links"><button class="csvl" id="encBtn">加密匯出</button><button class="csvl" id="csvBtn">匯出 CSV</button></div>
       <button class="btn wide wipe" id="wipeBtn"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M9 7V4.5h6V7M6.5 7l1 13h9l1-13"/></svg><span>清除全部資料</span></button></div></div></div></section>
       </div>
       <div class="appver" id="appVer"></div>
@@ -1738,7 +1747,7 @@ function render(){
   if(ml.dataset.v!==lbl){ ml.dataset.v=lbl; ml.style.setProperty("--dy", S.dir==="r"?"-100%":"100%"); ml.innerHTML=""; const s=document.createElement("span"); s.textContent=lbl; ml.append(s); }
   let exp=0,inc=0; S.items.forEach(i=>i.type==="inc"?inc+=i.amount:exp+=i.amount);
   countTo($("#hExp"),exp); countTo($("#hInc"),inc); countTo($("#hBal"),inc-exp,true);
-  renderBudget(exp); renderTripStrip();
+  renderBudget(exp); renderTripStrip(); syncBkDot();
   if(S.view==="list"){ renderTop(); renderList(); }
   if(S.view==="cal") renderCal();
   if(S.view==="stats") renderStats();
@@ -2051,7 +2060,7 @@ function setSums(){
   $("#sumRec").textContent=rc+" 筆";
   $("#sumCats").textContent="支出 "+c.exp.length+" · 收入 "+c.inc.length;
   const a=ACCENTS.find(x=>x[0]===(document.documentElement.dataset.accent||"")); $("#sumAcc").textContent=a?a[1]:"";
-  $("#sumData").textContent="備份 · 匯出";
+  { const l=bkLast(), e=$("#sumData"); e.textContent=l?"上次備份 "+bkAgo(l):"還沒備份過"; e.classList.toggle("due",bkDue()); }
 }
 function renderSettings(){
   renderTools(); renderCbCard(); setSums();
@@ -2496,20 +2505,62 @@ $("#addCat").onclick=()=>{
 $("#newCat").addEventListener("keydown",e=>{ if(e.key==="Enter") $("#addCat").click(); });
 async function saveFile(name,blob){
   const dl=window.claude&&claude.use?await claude.use("downloads"):null;
-  if(!dl){ toast("無法下載"); return; }
-  await dl.save({filename:name,data:blob});
+  if(!dl){ toast("無法下載"); return false; }
+  await dl.save({filename:name,data:blob}); return true;
 }
+/* ---------- 備份安全：上次備份、提醒、校驗碼、加密 ---------- */
+const BK_KEY="ririzhang:lastBackup";
+function bkLast(){ try{ return +localStorage.getItem(BK_KEY)||0; }catch(e){ return 0; } }
+function bkAgo(t){ const d=Math.floor((Date.now()-t)/864e5); return d<=0?"今天":d===1?"昨天":d+" 天前"; }
+function bkDue(){ const s=S.settings&&S.settings.since; if(!s||daysBetween(s,todayStr())<14) return false; const l=bkLast(); return !l||Date.now()-l>30*864e5; }
+function syncBkDot(){ const t=document.querySelector('.tab[data-view="set"]'); if(!t) return; const due=bkDue(); t.classList.toggle("due",due); if(due) t.setAttribute("aria-label","設定，超過 30 天沒備份"); else t.removeAttribute("aria-label"); }
+function bkMark(){ try{ localStorage.setItem(BK_KEY,String(Date.now())); }catch(e){} setSums(); syncBkDot(); }
+async function sha256(str){ try{ const h=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(str)); return [...new Uint8Array(h)].map(b=>b.toString(16).padStart(2,"0")).join(""); }catch(e){ return null; } }
+const bkBody=d=>JSON.stringify({settings:d.settings,months:d.months,owe:d.owe});
+async function bkCheck(raw){ if(!raw||!raw.sum) return "none"; const h=await sha256(bkBody(raw)); return !h?"none":h===raw.sum?"ok":"bad"; }
+async function bkData(){
+  const all=await Store.allMonths(), months={}; let n=0;
+  Object.keys(all).sort().forEach(k=>{ const it=itemsOf(all[k]); if(!it.length) return; months[k]={items:Object.fromEntries(it.map(i=>[i.id,i]))}; n+=it.length; });
+  const owe=itemsOf(await Store.getDoc("owe").catch(()=>null));
+  const ls=k=>{ try{ return localStorage.getItem(k); }catch(e){ return null; } };
+  const data={app:"ririzhang",format:1,ver:APP_VER,at:new Date().toISOString(),settings:JSON.parse(JSON.stringify(S.settings)),months,owe:{items:Object.fromEntries(owe.map(o=>[o.id,o]))},prefs:{lastAcct:ls("ririzhang:lastAcct"),model:ls("rzo:model")}};
+  if(!n&&!owe.length&&!S.settings.budget&&!(S.settings.rec||[]).length) return null;
+  const h=await sha256(bkBody(data)); if(h) data.sum=h;
+  return data;
+}
+const b64e=u=>{ let s=""; for(let i=0;i<u.length;i+=32768) s+=String.fromCharCode.apply(null,u.subarray(i,i+32768)); return btoa(s); };
+const b64d=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+async function bkKey(pw,salt,iter){ const base=await crypto.subtle.importKey("raw",new TextEncoder().encode(pw),"PBKDF2",false,["deriveKey"]); return crypto.subtle.deriveKey({name:"PBKDF2",salt,iterations:iter,hash:"SHA-256"},base,{name:"AES-GCM",length:256},false,["encrypt","decrypt"]); }
+async function bkEncrypt(text,pw){
+  const salt=crypto.getRandomValues(new Uint8Array(16)), iv=crypto.getRandomValues(new Uint8Array(12)), iter=210000, k=await bkKey(pw,salt,iter);
+  const ct=new Uint8Array(await crypto.subtle.encrypt({name:"AES-GCM",iv},k,new TextEncoder().encode(text)));
+  return {app:"ririzhang",format:1,ver:APP_VER,at:new Date().toISOString(),enc:{alg:"AES-GCM",kdf:"PBKDF2-SHA256",iter,salt:b64e(salt),iv:b64e(iv)},data:b64e(ct)};
+}
+async function bkDecrypt(d,pw){ const k=await bkKey(pw,b64d(d.enc.salt),+d.enc.iter||210000); return new TextDecoder().decode(await crypto.subtle.decrypt({name:"AES-GCM",iv:b64d(d.enc.iv)},k,b64d(d.data))); }
+function pwIn(ph,ac){ const i=document.createElement("input"); i.type="password"; i.className="input bk-pw"; i.placeholder=ph; i.setAttribute("aria-label",ph); i.autocomplete=ac||"new-password"; i.autocapitalize="off"; i.spellcheck=false; return i; }
 $("#exportBtn").onclick=async()=>{
   try{
-    const all=await Store.allMonths(), months={}; let n=0;
-    Object.keys(all).sort().forEach(k=>{ const it=itemsOf(all[k]); if(!it.length) return; months[k]={items:Object.fromEntries(it.map(i=>[i.id,i]))}; n+=it.length; });
-    const owe=itemsOf(await Store.getDoc("owe").catch(()=>null));
-    const ls=k=>{ try{ return localStorage.getItem(k); }catch(e){ return null; } };
-    const data={app:"ririzhang",format:1,ver:APP_VER,at:new Date().toISOString(),settings:JSON.parse(JSON.stringify(S.settings)),months,owe:{items:Object.fromEntries(owe.map(o=>[o.id,o]))},prefs:{lastAcct:ls("ririzhang:lastAcct"),model:ls("rzo:model")}};
-    if(!n&&!owe.length&&!S.settings.budget&&!(S.settings.rec||[]).length){ toast("沒有紀錄"); return; }
-    await saveFile("日日帳備份_"+todayStr()+".json",new Blob([JSON.stringify(data)],{type:"application/json"}));
+    const data=await bkData(); if(!data){ toast("沒有紀錄"); return; }
+    if(await saveFile("日日帳備份_"+todayStr()+".json",new Blob([JSON.stringify(data)],{type:"application/json"}))) bkMark();
   }catch(e){ if(!(e&&e.code==="declined")) toast("匯出失敗"); }
 };
+$("#encBtn").onclick=()=>openPanel("加密備份",b=>{
+  const p1=pwIn("密碼（至少 6 個字）"), p2=pwIn("再輸入一次"), er=el("p","bk-err"); er.hidden=true;
+  const bad=m=>{ er.textContent=m; er.hidden=false; };
+  const go=el("button","btn wide","匯出加密備份"); go.id="encGo"; go.style.marginTop="14px";
+  go.onclick=async()=>{
+    er.hidden=true; if(p1.value.length<6) return bad("密碼至少要 6 個字"); if(p1.value!==p2.value) return bad("兩次輸入的密碼不一樣");
+    if(!(window.crypto&&crypto.subtle)) return bad("這個瀏覽器不支援加密");
+    go.disabled=true;
+    try{ const d=await bkData(); if(!d){ toast("沒有紀錄"); closePanel(); return; }
+      const e=await bkEncrypt(JSON.stringify(d),p1.value);
+      if(await saveFile("日日帳加密備份_"+todayStr()+".json",new Blob([JSON.stringify(e)],{type:"application/json"}))){ bkMark(); closePanel(); toast("已匯出加密備份"); }
+    }catch(e){ if(!(e&&e.code==="declined")) bad("匯出失敗"); }
+    go.disabled=false;
+  };
+  p2.addEventListener("keydown",e=>{ if(e.key==="Enter") go.click(); });
+  b.append(el("p","bk-note","備份檔會用這組密碼加密，別人拿到檔案也打不開。密碼不會存在手機裡，忘記了就沒辦法還原。"),p1,p2,er,go);
+});
 $("#csvBtn").onclick=async()=>{
   try{
     const all=await Store.allMonths(), rows=[["日期","類型","分類","金額","支付方式","備註","時間"]];
@@ -2538,23 +2589,23 @@ async function importCSV(file,text){
   const rows=parseCSV(text); if(rows.length<2){ toast("檔案沒有資料"); return; }
   const head=rows[0].map(s=>s.trim()), col=n=>head.indexOf(n);
   const ci={date:col("日期"),type:col("類型"),cat:col("分類"),amt:col("金額"),acct:col("支付方式"),note:col("備註"),time:col("時間")};
-  if(ci.date<0||ci.amt<0){ toast("格式不符"); return; }
-  const by={}, seen={}, cell=(r,i)=>i>=0?String(r[i]||"").trim():""; let n=0, catsChanged=false;
-  rows.slice(1).forEach(r=>{
-    const dm=cell(r,ci.date).replace(/\//g,"-").match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/); if(!dm) return;
+  if(ci.date<0||ci.amt<0){ toast("找不到「日期」或「金額」欄位，請用日日帳匯出的 CSV",3500); return; }
+  const by={}, seen={}, cell=(r,i)=>i>=0?String(r[i]||"").trim():"", skip=[]; let n=0, catsChanged=false, acctFix=0;
+  rows.slice(1).forEach((r,ri)=>{
+    const dm=cell(r,ci.date).replace(/\//g,"-").match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/); if(!dm){ skip.push(ri+2); return; }
     const date=dm[1]+"-"+p2(+dm[2])+"-"+p2(+dm[3]);
-    const amount=Math.round(Math.abs(+cell(r,ci.amt).replace(/[^\d.-]/g,""))); if(!amount||amount>99999999) return;
+    const amount=Math.round(Math.abs(+cell(r,ci.amt).replace(/[^\d.-]/g,""))); if(!amount||amount>99999999){ skip.push(ri+2); return; }
     const type=/收入|inc/i.test(cell(r,ci.type))?"inc":"exp";
     const cat=(cell(r,ci.cat)||"其他").slice(0,6), L=S.settings.cats[type];
     if(!L.some(c=>c[0]===cat)){ const used=new Set(L.map(c=>c[1])); let k=PALETTE.findIndex((_,i)=>!used.has(i)); if(k<0) k=L.length%PALETTE.length; L.push([cat,k,"tag"]); catsChanged=true; }
-    const a=cell(r,ci.acct), acct=ACCTS.some(x=>x[0]===a)?a:"現金", note=cell(r,ci.note).slice(0,40);
+    const a=cell(r,ci.acct), acct=ACCTS.some(x=>x[0]===a)?a:"現金"; if(a&&acct!==a) acctFix++; const note=cell(r,ci.note).slice(0,40);
     const tm=cell(r,ci.time).match(/^(\d{1,2}):(\d{2})/);
     const ts=new Date(+dm[1],+dm[2]-1,+dm[3],tm?+tm[1]:12,tm?+tm[2]:0).getTime();
     const base=hashStr([date,type,cat,amount,acct,note,tm?tm[0]:""].join("|")); seen[base]=(seen[base]||0)+1;
     const id="i"+base+"-"+seen[base];
     (by[keyOf(date)]=by[keyOf(date)]||{})[id]={id,type,amount,cat,acct,date,note,ts,rid:"",del:0}; n++;
   });
-  if(!n){ toast("格式不符"); return; }
+  if(!n){ toast("每一列的日期或金額都看不懂，沒有匯入",3500); return; }
   const first=Object.values(by).flatMap(o=>Object.values(o)).reduce((a,i)=>!a||i.date<a?i.date:a,"");
   if(first&&(!S.settings.since||first<S.settings.since)){ S.settings.since=first; catsChanged=true; }
   ZS.old=null;
@@ -2562,11 +2613,10 @@ async function importCSV(file,text){
     if(catsChanged) await Store.saveSettings(S.settings);
     for(const [k,items] of Object.entries(by)) await Store.putItems(k,items);
   }catch(e){ return; }
-  celebrate(); toast("已匯入 "+n+" 筆"); render();
+  const more=[skip.length?"略過 "+skip.length+" 列（第 "+skip.slice(0,3).join("、")+(skip.length>3?" 等":"")+" 列的日期或金額看不懂）":"",acctFix?acctFix+" 筆的付款方式不認得，記成現金":""].filter(Boolean);
+  celebrate(); toast("已匯入 "+n+" 筆"+(more.length?"，"+more.join("，"):""),more.length?5000:2000); render();
 }
-const RB={data:null,t:0};
-function rbReset(){ RB.data=null; clearTimeout(RB.t); const b=$("#importBtn"); b.classList.remove("arm"); b.querySelector("span").textContent="匯入備份"; }
-$("#importBtn").onclick=()=>{ if(RB.data){ const d=RB.data; rbReset(); restoreBackup(d); return; } $("#importIn").click(); };
+$("#importBtn").onclick=()=>$("#importIn").click();
 function readBackup(text){
   let d; try{ d=JSON.parse(text.replace(/^﻿/,"")); }catch(e){ return null; }
   if(!d||d.app!=="ririzhang"||typeof d.months!=="object"||!d.months||typeof d.settings!=="object") return null;
@@ -2593,12 +2643,47 @@ async function restoreBackup(d){
   }catch(e){ toast("還原失敗"); }
   b.classList.remove("busy");
 }
+async function bkPreview(d,raw){
+  let cur=0; try{ const all=await Store.allMonths(); Object.values(all).forEach(m=>cur+=itemsOf(m).length); }catch(e){}
+  const ks=Object.keys(d.months).sort(), ym=k=>k.slice(2,6)+"/"+(+k.slice(7,9));
+  const st=d.settings||{}, owe=Object.values(d.owe).filter(o=>!o.done).length, at=raw&&raw.at?new Date(raw.at):null;
+  const rows=[["備份時間",at&&!isNaN(at)?at.getFullYear()+"/"+(at.getMonth()+1)+"/"+at.getDate()+" "+p2(at.getHours())+":"+p2(at.getMinutes()):"不知道"],
+    ["帳目",d.n+" 筆"],["期間",ks.length?ym(ks[0])+(ks.length>1?" – "+ym(ks[ks.length-1]):""):"—"],
+    ["每月預算",st.budget?"NT$"+fmt(st.budget):"未設定"],["固定收支",(st.rec||[]).length+" 筆"],["分期",(st.inst||[]).length+" 組"],["旅行",(st.trips||[]).length+" 趟"],["代墊還沒還",owe+" 筆"]];
+  if(raw&&raw.ver) rows.push(["備份的 App 版本","v"+raw.ver]);
+  openPanel("還原備份",b=>{
+    const c=el("div","p-card"); rows.forEach(([l,v])=>{ const r=el("div","rb-r"); r.append(el("span","",l),el("b","",v)); c.append(r); }); b.append(c);
+    if(d.ok==="bad") b.append(el("p","rb-w","這個檔案的內容跟備份當時不一樣，可能被改過，或沒有下載完整。"));
+    else if(d.ok==="ok") b.append(el("p","rb-ok","✓ 檔案完整，跟備份當時一樣"+(d.enc?"（已用密碼解開）":"")));
+    b.append(el("p",cur?"rb-w":"rb-n",cur?"還原會取代手機裡現在的 "+cur+" 筆帳和所有設定，取代後沒辦法復原。":"手機裡現在沒有帳，還原後就是這份備份的內容。"));
+    const btns=el("div","p-btns"), no=el("button","btn ghost","取消"), go=el("button","btn","還原 "+d.n+" 筆"); go.id="rbGo";
+    no.onclick=closePanel; go.onclick=()=>{ closePanel(); restoreBackup(d); }; btns.append(no,go); b.append(btns);
+  });
+}
+function openDecrypt(raw){
+  openPanel("加密備份",b=>{
+    const p=pwIn("備份的密碼","current-password"), er=el("p","bk-err"); er.hidden=true;
+    const go=el("button","btn wide","解開"); go.id="decGo"; go.style.marginTop="14px";
+    go.onclick=async()=>{
+      if(!p.value) return; er.hidden=true; go.disabled=true; let t=null;
+      try{ t=await bkDecrypt(raw,p.value); }catch(e){}
+      if(t==null){ er.textContent="密碼不對"; er.hidden=false; go.disabled=false; return; }
+      const d=readBackup(t); if(!d){ er.textContent="解開了，但內容不完整"; er.hidden=false; go.disabled=false; return; }
+      let inner=null; try{ inner=JSON.parse(t); }catch(e){}
+      d.ok=await bkCheck(inner); d.enc=true; bkPreview(d,inner);
+    };
+    p.addEventListener("keydown",e=>{ if(e.key==="Enter") go.click(); });
+    b.append(el("p","bk-note","這是加密的備份，輸入匯出時設的密碼。"),p,er,go);
+  });
+}
 async function importFile(f){
   let text; try{ text=await f.text(); }catch(e){ toast("無法讀取檔案"); return; }
-  if(/^\s*[[{]/.test(text.replace(/^﻿/,""))){
-    const d=readBackup(text); if(!d){ toast("不是日日帳的備份檔"); return; }
-    RB.data=d; const b=$("#importBtn"); b.querySelector("span").textContent="取代目前資料？再按一次還原 "+d.n+" 筆";
-    b.classList.remove("arm"); void b.offsetWidth; b.classList.add("arm"); clearTimeout(RB.t); RB.t=setTimeout(rbReset,6000);
+  if(text.charCodeAt(0)===65279) text=text.slice(1);
+  if(/^\s*[[{]/.test(text)){
+    let raw=null; try{ raw=JSON.parse(text); }catch(e){ toast("檔案壞掉了，讀不出內容（可能沒有下載完整）",3500); return; }
+    if(raw&&raw.app==="ririzhang"&&raw.enc&&raw.data){ if(!(window.crypto&&crypto.subtle)){ toast("這個瀏覽器不支援解密"); return; } openDecrypt(raw); return; }
+    const d=readBackup(text); if(!d){ toast("這不是日日帳的備份檔"); return; }
+    d.ok=await bkCheck(raw); bkPreview(d,raw);
     return;
   }
   importCSV(f,text);
@@ -4062,7 +4147,7 @@ document.addEventListener("keydown",e=>{ if(e.key==="Escape"&&!$("#chat").hidden
 function syncAIEntry(){ const on=!!AI.s; $("#aiBtn").hidden=!on; $("#aiReport").hidden=!on||!S.items.length; $("#aiRec").hidden=!on; }
 
 /* ---------- boot ---------- */
-const APP_VER="1.22.0";
+const APP_VER="1.23.0";
 $("#appVer").textContent="日日帳 v"+APP_VER;
 try{ ["rz:vlog","rzo:sr","ririzhang:siri"].forEach(k=>localStorage.removeItem(k)); sessionStorage.removeItem("rz:srdead"); }catch(e){}
 { const box=$("#accPick"), cur=document.documentElement.dataset.accent||"";
