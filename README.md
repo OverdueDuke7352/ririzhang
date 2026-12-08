@@ -4,7 +4,7 @@
 
 網址：<https://overdueduke7352.github.io/ririzhang/>
 
-目前版本：**v1.40.2**。各版本改了什麼寫在 [CHANGELOG.md](CHANGELOG.md)，App「設定」頁最下面也看得到目前版本和 GitHub 專案連結。
+目前版本：**v1.40.1**。各版本改了什麼寫在 [CHANGELOG.md](CHANGELOG.md)，App「設定」頁最下面也看得到目前版本和 GitHub 專案連結。
 
 ## 跟一般記帳 App 哪裡不一樣
 
