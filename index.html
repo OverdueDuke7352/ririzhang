@@ -505,6 +505,10 @@ html[data-v="set"] .hero{display:none}
 .chip.on{box-shadow:inset 0 0 0 2px var(--ink)}
 .ac-tip{font-size:13px;color:var(--muted);margin:-6px 0 12px}
 .ac-x{display:block;margin:8px auto 0}
+.mb-l{font-size:13px;color:var(--muted);margin:14px 2px 6px}
+.mb-l.first{margin-top:0}
+#mbList{margin:12px 0 0}
+.chip.mbc{padding-left:10px;font-family:var(--f-num)}
 .picker{display:grid;grid-template-columns:repeat(auto-fill,minmax(40px,1fr));gap:8px 6px;justify-items:center;padding:2px 2px 12px}
 .picker button{flex:none;border-radius:var(--r-sm);transition:transform .25s var(--spring)}
 .picker .ic{width:40px;height:40px;border-radius:var(--r-sm);box-shadow:inset 0 0 0 2px transparent;transition:box-shadow .2s}
@@ -1270,7 +1274,10 @@ button.p-row{width:100%;text-align:left}
       <div class="tools" id="tools"></div>
       <div class="grp" id="setGrp">
         <section class="acd" data-k="budget"><button class="acd-h" aria-expanded="false"><i data-ic="wallet" data-c="4"></i><b>每月預算</b><em id="sumBudget"></em><svg class="chev" width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="m6 3 5 5-5 5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button><div class="acd-b"><div class="acd-in"><div class="acd-p"><label class="lbl" for="budgetIn">NT$</label>
-        <div class="row"><input id="budgetIn" class="input n" type="number" inputmode="numeric" min="0" step="100" placeholder="20000"><button class="btn" id="saveBudget">儲存</button></div></div></div></div></section>
+        <div class="mb-l first">每個月</div><div class="row"><input id="budgetIn" aria-label="每個月預算" class="input n" type="number" inputmode="numeric" min="0" step="100" placeholder="20000"><button class="btn" id="saveBudget">儲存</button></div>
+        <div class="mb-l" id="mbL">只有這個月</div>
+        <div class="row"><input id="mbIn" class="input n" type="number" inputmode="numeric" min="0" step="100" aria-labelledby="mbL"><button class="btn ghost" id="saveMb">儲存</button></div>
+        <div class="chips" id="mbList" hidden></div></div></div></div></section>
         <section class="acd" data-k="cb"><button class="acd-h" aria-expanded="false"><i data-ic="chart" data-c="2"></i><b>分類預算</b><em id="sumCb"></em><svg class="chev" width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="m6 3 5 5-5 5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button><div class="acd-b"><div class="acd-in"><div class="acd-p"><div class="cb-card" id="cbCard"></div></div></div></div></section>
         <section class="acd" data-k="rec" id="recWrap" hidden><button class="acd-h" aria-expanded="false"><i data-ic="repeat" data-c="6"></i><b>固定收支</b><em id="sumRec"></em><svg class="chev" width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="m6 3 5 5-5 5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button><div class="acd-b"><div class="acd-in"><div class="acd-p"><div id="recCard"></div><button class="btn wide ghost ai-find" id="aiRec" hidden><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5l2 5.5 5.5 2-5.5 2-2 5.5-2-5.5-5.5-2 5.5-2Z"/></svg>AI 找固定收支</button></div></div></div></section>
         <section class="acd" data-k="cats"><button class="acd-h" aria-expanded="false"><i data-ic="tag" data-c="0"></i><b>分類</b><em id="sumCats"></em><svg class="chev" width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="m6 3 5 5-5 5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button><div class="acd-b"><div class="acd-in"><div class="acd-p"><div class="acd-seg"><span class="seg" id="catSeg"><button data-t="exp" aria-pressed="true">支出</button><button data-t="inc" aria-pressed="false">收入</button></span></div><div class="chips" id="chips" style="margin-top:0"></div>
@@ -1715,15 +1722,15 @@ function coverFrom(){ if(ZS.old) return ""; const [py,pm]=prevOf(now.getFullYear
 /* 沒超支：那天記的一般花費（不含固定、分期、攤到月底的）沒超過那天的「每天可花」。
    每天可花跟首頁同一套算法，把那天當成「今天」用當時的帳重算；今天的結果就是首頁的數字。沒設預算就不算 */
 function keptDays(items){
-  const B=+S.settings.budget||0, since=sinceDate(), td=todayStr(); if(!B||!since) return null;
+  const since=sinceDate(), td=todayStr(); if(!anyBudget()||!since) return null;
   const by={}; items.forEach(i=>{ if(i.type==="inc"||!i.date) return; (by[keyOf(i.date)]=by[keyOf(i.date)]||[]).push(i); });
   const out=new Map(), tdd=+td.slice(8,10), cy=+td.slice(0,4), cm=+td.slice(5,7); let y=+since.slice(0,4), m=+since.slice(5,7);
   while(y<cy||(y===cy&&m<=cm)){
-    const k=mkey(y,m), dim=new Date(y,m,0).getDate(), cur=y===cy&&m===cm, day=new Array(dim+1).fill(0), spr=new Array(dim+1).fill(0); let fixed=0, total=0;
+    const k=mkey(y,m), dim=new Date(y,m,0).getDate(), cur=y===cy&&m===cm, day=new Array(dim+1).fill(0), spr=new Array(dim+1).fill(0), B=budgetOf(y,m); let fixed=0, total=0;
     (by[k]||[]).forEach(i=>{ const d=+i.date.slice(8,10); if(i.rid||i.inst) fixed+=i.amount; else { total+=i.amount; if(i.spread) spr[d]+=i.amount; else day[d]+=i.amount; } });
     if(cur) (S.settings.rec||[]).forEach(r=>{ if(r.type!=="inc") recDays(r,y,m).forEach(d=>{ if(d>tdd) fixed+=r.amount; }); });
     let before=0;
-    for(let d=1;d<=dim;d++){
+    for(let d=1;B&&d<=dim;d++){
       const ds=y+"-"+p2(m)+"-"+p2(d); if(ds>td) break;
       if(ds>=since){ const b=ds===td?total-day[d]-spr[d]:before, per=Math.max(0,Math.round((B-fixed-b-spr[d])/(dim-d+1))); out.set(ds,{ok:day[d]<=per,per,spent:day[d]}); }
       before+=day[d]+spr[d];
@@ -1827,7 +1834,7 @@ function totalBudgetCheck(B,exp){
   else if(L.exp<B*.8&&exp>=B*.8) budMsg("本月預算剩 NT$"+fmt(B-exp));
 }
 function renderBudget(exp){
-  const B=S.settings.budget||0, box=$("#hBudget");
+  const B=budgetOf(S.y,S.m), box=$("#hBudget");
   totalBudgetCheck(B,exp);
   box.hidden=!B; if(!B) return;
   const pct=exp/B, left=B-exp, C=125.66;
@@ -2165,8 +2172,8 @@ function renderStats(){
 }
 function setSeg(seg,t){ seg.dataset.i = t==="inc"?1:0; seg.querySelectorAll("button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.t===t)); }
 function setSums(){
-  const B=S.settings.budget||0, cb=Object.keys(S.settings.cb||{}).length, rc=(S.settings.rec||[]).length, c=S.settings.cats;
-  $("#sumBudget").textContent=B?"NT$"+fmt(B):"未設定";
+  const B=budgetOf(S.y,S.m), own=!!(S.settings.mb||{})[mkey(S.y,S.m)], cb=Object.keys(S.settings.cb||{}).length, rc=(S.settings.rec||[]).length, c=S.settings.cats;
+  $("#sumBudget").textContent=B?(own?S.m+" 月 ":"")+"NT$"+fmt(B):"未設定";
   $("#sumCb").textContent=cb?cb+" 個分類":"未設定";
   { const off=(S.settings.rec||[]).filter(r=>r.off).length; $("#sumRec").textContent=rc+" 筆"+(off?" · "+off+" 暫停":""); }
   $("#sumAccts").textContent=accts().length+" 種";
@@ -2177,6 +2184,7 @@ function setSums(){
 function renderSettings(){
   renderTools(); renderCbCard(); setSums();
   const bi=$("#budgetIn"); if(document.activeElement!==bi) bi.value=S.settings.budget||"";
+  renderMb();
   const rules=S.settings.rec||[], rc=$("#recCard"); $("#recWrap").hidden=!rules.length&&!AI.s; rc.replaceChildren();
   rules.forEach((r,i)=>{
     const row=el("div","acct"+(r.off?" paused":"")); row.style.animation="fadeUp .4s var(--ease) both "+(i*50)+"ms";
@@ -2562,7 +2570,7 @@ async function buildRecap(y,m){
   const pd={}; exps.forEach(i=>pd[i.date]=(pd[i.date]||0)+i.amount);
   const bd=Object.entries(pd).sort((a,b)=>b[1]-a[1])[0], bdd=new Date(bd[0]+"T00:00:00");
   out.push({bg:"#6B2A6E",art:{icon:"calendar"},k:"花最多的一天",title:(bdd.getMonth()+1)+"/"+bdd.getDate()+" 週"+WEEK[bdd.getDay()],pre:"NT$",num:bd[1]});
-  const B=S.settings.budget||0, z=zeroInMonth(y,m,B?keptDays(knownItems().filter(i=>keyOf(i.date)!==mkey(y,m)).concat(items)):null);
+  const B=budgetOf(y,m), z=zeroInMonth(y,m,B?keptDays(knownItems().filter(i=>keyOf(i.date)!==mkey(y,m)).concat(items)):null);
   if(z.any) out.push({bg:"#6A4A0C",art:{icon:"star"},k:"沒超支",num:z.count,unit:"天",
     sub:["最長連續 "+z.best+" 天",B?"預算用了 "+Math.round(total/B*100)+"%":null].filter(Boolean).join(" · ")});
   else if(B) out.push({bg:"#6A4A0C",art:{icon:"wallet"},k:"預算",num:Math.round(total/B*100),unit:"%",sub:"NT$"+fmt(total)+" / "+fmt(B)});
@@ -2675,6 +2683,23 @@ $("#q").addEventListener("input",e=>{ S.q=e.target.value; renderList(); });
 $("#statSeg").onclick=e=>{ const b=e.target.closest("button"); if(b){ S.statType=b.dataset.t; renderStats(); } };
 $("#catSeg").onclick=e=>{ const b=e.target.closest("button"); if(b){ S.catType=b.dataset.t; renderSettings(); } };
 $("#saveBudget").onclick=()=>{ S.settings.budget=Math.max(0,Math.round(+$("#budgetIn").value||0)); saveSettings(); celebrate(); };
+function setMb(k,v){ const mb=Object.assign({},S.settings.mb||{}); if(v>0) mb[k]=v; else delete mb[k]; if(Object.keys(mb).length) S.settings.mb=mb; else delete S.settings.mb; saveSettings(); }
+function renderMb(){
+  const k=mkey(S.y,S.m), mb=S.settings.mb||{}, i=$("#mbIn"), yr=S.y===now.getFullYear()?"":S.y+" 年 ";
+  $("#mbL").textContent="只有 "+yr+S.m+" 月";
+  if(document.activeElement!==i||i.dataset.k!==k) i.value=mb[k]||"";
+  i.dataset.k=k; i.placeholder=S.settings.budget||"";
+  const ch=$("#mbList"); ch.replaceChildren(); ch.hidden=!Object.keys(mb).length;
+  Object.keys(mb).sort().reverse().forEach(key=>{
+    const y=+key.slice(2,6), m=+key.slice(7,9), c=el("span","chip mbc"), n=el("button","ac-n",y+"/"+m+"　"+fmt(mb[key])); n.type="button";
+    n.setAttribute("aria-label","看 "+y+" 年 "+m+" 月"); n.onclick=()=>{ const d=(y*12+m)-(S.y*12+S.m); if(!d) return; S.y=y; S.m=m; S.dir=d<0?"r":"l"; watchMonth(); };
+    const x=document.createElement("button"); x.type="button"; x.setAttribute("aria-label","取消 "+y+" 年 "+m+" 月的預算");
+    x.innerHTML='<svg width="12" height="12" viewBox="0 0 20 20" fill="none"><path d="m5 5 10 10M15 5 5 15" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>';
+    x.onclick=()=>{ const v=mb[key]; setMb(key,0); snack(y+"/"+m+" 改回每月預算",()=>setMb(key,v)); };
+    c.append(n,x); ch.append(c);
+  });
+}
+$("#saveMb").onclick=()=>{ const v=Math.max(0,Math.round(+$("#mbIn").value||0)); $("#mbIn").blur(); setMb(mkey(S.y,S.m),v); celebrate(); };
 $("#addCat").onclick=()=>{
   const n=$("#newCat").value.trim(); if(!n) return;
   const L=S.settings.cats[S.catType]; if(L.some(c=>c[0]===n)) return;
@@ -2706,7 +2731,7 @@ async function bkData(){
   const owe=itemsOf(await Store.getDoc("owe").catch(()=>null));
   const ls=k=>{ try{ return localStorage.getItem(k); }catch(e){ return null; } };
   const data={app:"ririzhang",format:1,ver:APP_VER,at:new Date().toISOString(),settings:JSON.parse(JSON.stringify(S.settings)),months,owe:{items:Object.fromEntries(owe.map(o=>[o.id,o]))},prefs:{lastAcct:ls("ririzhang:lastAcct"),model:ls("rzo:model")}};
-  if(!n&&!owe.length&&!S.settings.budget&&!(S.settings.rec||[]).length) return null;
+  if(!n&&!owe.length&&!anyBudget()&&!(S.settings.rec||[]).length) return null;
   const h=await sha256(bkBody(data)); if(h) data.sum=h;
   return data;
 }
@@ -2834,6 +2859,7 @@ async function restoreBackup(d){
     const st=Object.assign({budget:0,cats:JSON.parse(JSON.stringify(DEFAULT_CATS)),rec:[],since:null,cb:{},trips:[],inst:[]},JSON.parse(JSON.stringify(d.settings)));
     if(!(st.cats&&st.cats.exp&&st.cats.inc)) st.cats=JSON.parse(JSON.stringify(DEFAULT_CATS));
     { const al=normAccts(st.accts); if(al) st.accts=al; else delete st.accts; }
+    { const mb=normMb(st.mb); if(mb) st.mb=mb; else delete st.mb; }
     for(const [k,items] of Object.entries(d.months)) await Store.putItems(k,items);
     if(Object.keys(d.owe).length) await Store.putItems("owe",d.owe);
     S.settings=st; await Store.saveSettings(st);
@@ -2849,7 +2875,7 @@ async function bkPreview(d,raw){
   const st=d.settings||{}, owe=Object.values(d.owe).filter(o=>!o.done).length, at=raw&&raw.at?new Date(raw.at):null;
   const rows=[["備份時間",at&&!isNaN(at)?at.getFullYear()+"/"+(at.getMonth()+1)+"/"+at.getDate()+" "+p2(at.getHours())+":"+p2(at.getMinutes()):"不知道"],
     ["帳目",d.n+" 筆"],["期間",ks.length?ym(ks[0])+(ks.length>1?" – "+ym(ks[ks.length-1]):""):"—"],
-    ["每月預算",st.budget?"NT$"+fmt(st.budget):"未設定"],["固定收支",(st.rec||[]).length+" 筆"],["分期",(st.inst||[]).length+" 組"],["旅行",(st.trips||[]).length+" 趟"],["代墊還沒還",owe+" 筆"]];
+    ["每月預算",(st.budget?"NT$"+fmt(st.budget):"未設定")+(st.mb&&Object.keys(st.mb).length?" · 另設 "+Object.keys(st.mb).length+" 個月":"")],["固定收支",(st.rec||[]).length+" 筆"],["分期",(st.inst||[]).length+" 組"],["旅行",(st.trips||[]).length+" 趟"],["代墊還沒還",owe+" 筆"]];
   if(raw&&raw.ver) rows.push(["備份的 App 版本","v"+raw.ver]);
   openPanel("還原備份",b=>{
     const c=el("div","p-card"); rows.forEach(([l,v])=>{ const r=el("div","rb-r"); r.append(el("span","",l),el("b","",v)); c.append(r); }); b.append(c);
@@ -3518,7 +3544,7 @@ function oweNT(){ return F.owe&&F.owe.who?Math.min(Math.max(0,F.owe.a||0),totalN
 function myNT(){ return totalNT()-oweNT(); }
 function splitOf(k,T){ return k===1?T:Math.round(T*(k-1)/k); }
 /* 攤到月底：使用者自己選，只對今天記的一般支出有意義（固定、分期本來就先從預算扣） */
-const sprOK=()=>F.type==="exp"&&(+S.settings.budget||0)>0&&($("#fDate").value||todayStr())===todayStr()&&!F.rep&&!(F.inst&&F.inst.n>=2);
+const sprOK=()=>F.type==="exp"&&budgetOf(now.getFullYear(),now.getMonth()+1)>0&&($("#fDate").value||todayStr())===todayStr()&&!F.rep&&!(F.inst&&F.inst.n>=2);
 function drawX(){
   { const sb=$("#fSpr"), ok=sprOK(); sb.hidden=!ok; sb.setAttribute("aria-pressed",ok&&!!F.spr); }
   const at=activeTrip(), tr=tripById(F.trip), tb=$("#fTrip");
@@ -3737,6 +3763,10 @@ function renderTools(){
     const b=el("button","tool"+(live?" live":"")), d=el("div"); d.append(el("b","",l),el("small","",s)); b.append(icon(i,PALETTE[c]),d); b.onclick=fn; T.append(b); });
 }
 
+/* 每月預算：settings.budget 是平常每個月的數字，settings.mb["m-YYYY-MM"] 是某個月另外設的 */
+function budgetOf(y,m){ const v=Math.round(+((S.settings.mb||{})[mkey(y,m)])||0); return v>0?v:(+S.settings.budget||0); }
+function anyBudget(){ return (+S.settings.budget||0)>0||Object.keys(S.settings.mb||{}).length>0; }
+function normMb(o){ const out={}; if(o&&typeof o==="object") Object.entries(o).forEach(([k,v])=>{ v=Math.round(+v||0); if(/^m-\d{4}-\d{2}$/.test(k)&&v>0&&v<=999999999) out[k]=v; }); return Object.keys(out).length?out:null; }
 /* 帳本從哪天開始：某個月在那之前的日子不算（不是花 0，是還沒開始記） */
 function recSpan(y,m){
   const dim=new Date(y,m,0).getDate(), a=y+"-"+p2(m)+"-01", z=y+"-"+p2(m)+"-"+p2(dim), s=sinceDate()||"";
@@ -3746,7 +3776,7 @@ function recSpan(y,m){
 /* 每天可花：預算先扣掉這個月的固定支出和分期（已經記的和還沒到的），剩下的平均分給今天到月底；今天花的從今天那份扣。
    使用者選了「攤到月底」的支出不算在今天，而是平分到今天到月底的每一天（只影響每天可花，其他統計照常）。首頁、月報、AI 都用這一個 */
 function dayRoom(items,y,m){
-  const B=+S.settings.budget||0, dim=new Date(y,m,0).getDate(), td=new Date().getDate(), tds=todayStr(), k=mkey(y,m);
+  const B=budgetOf(y,m), dim=new Date(y,m,0).getDate(), td=new Date().getDate(), tds=todayStr(), k=mkey(y,m);
   let before=0,fixed=0,today=0,big=0;
   items.forEach(i=>{ if(i.type==="inc"||keyOf(i.date)!==k) return; if(i.rid||i.inst) fixed+=i.amount; else if(i.date!==tds) before+=i.amount; else if(i.spread) big+=i.amount; else today+=i.amount; });
   (S.settings.rec||[]).forEach(r=>{ if(r.type!=="inc") recDays(r,y,m).forEach(d=>{ if(d>td) fixed+=r.amount; }); });
@@ -3774,7 +3804,7 @@ function calcInsights(){
     if(base>=100&&cur>=base*1.3&&cur-base>=200) out.push({k:"up",cat,cur,base,pct:Math.round((cur/base-1)*100),r});
     else if(base>=300&&cur<=base*.6&&base-cur>=200) out.push({k:"dn",cat,cur,base,pct:Math.round((1-cur/base)*100),r}); });
   out.sort((a,b)=>Math.abs(b.cur-b.base)-Math.abs(a.cur-a.base));
-  const res=out.slice(0,2), B=S.settings.budget||0, dIn=new Date(S.y,S.m,0).getDate(), dn=new Date().getDate();
+  const res=out.slice(0,2), B=budgetOf(S.y,S.m), dIn=new Date(S.y,S.m,0).getDate(), dn=new Date().getDate();
   if(B&&dn>=5){ const [py,pm]=prevOf(S.y,S.m), PE=itemsOf(H.docs&&H.docs[mkey(py,pm)]).filter(i=>i.type!=="inc"), proj=projectMonth(S.y,S.m,S.items.filter(i=>i.type!=="inc"),PE,dn).proj; if(proj>B*1.05) res.unshift({k:"pace",proj,B}); }
   return res.slice(0,3);
 }
@@ -3985,13 +4015,13 @@ async function chatItems(){
   const k=mkey(S.y,S.m); return all.filter(i=>keyOf(i.date)!==k).concat(S.items);
 }
 function chatPre(all){
-  const d=new Date(), cy=d.getFullYear(), cm=d.getMonth()+1, R=all&&S.settings.budget?dayRoom(all,cy,cm):null, names=t=>(S.settings.cats[t]||[]).map(c=>c[0]).join("、"), B=S.settings.budget||0;
+  const d=new Date(), cy=d.getFullYear(), cm=d.getMonth()+1, R=all&&budgetOf(cy,cm)?dayRoom(all,cy,cm):null, names=t=>(S.settings.cats[t]||[]).map(c=>c[0]).join("、"), B=+S.settings.budget||0, mbs=Object.entries(S.settings.mb||{}).sort().map(([k,v])=>k.slice(2)+" 是 NT$"+fmt(v)).join("、");
   const cb=Object.entries(S.settings.cb||{}).map(([c,v])=>c+" "+fmt(v)).join("、");
   const rec=(S.settings.rec||[]).map(r=>(r.note||r.cat)+"（"+(r.type==="inc"?"收入":"支出")+"，"+r.cat+"）"+fmt(r.amount)+" "+recLabel(r)+(r.off?"（暫停中）":"")).join("、");
   return "你是「日日帳」App 裡的記帳助理。用繁體中文（台灣用語）回答，口氣像朋友，簡潔直接。\n"+
     "今天是 "+todayStr()+"（星期"+WEEK[d.getDay()]+"）。"+(S.settings.since?"帳本從 "+S.settings.since+" 開始有紀錄。":"")+"金額都是新台幣。\n"+
     "支出分類："+names("exp")+"\n收入分類："+names("inc")+"\n支付方式："+accts().map(a=>a[0]).join("、")+"\n"+
-    "每月預算（每個月共用同一個設定）："+(B?"NT$"+fmt(B):"未設定")+"\n"+(R?"本月現況（首頁顯示的數字）：每天可花 NT$"+fmt(R.per)+"（預算扣掉本月固定支出後，平均分到今天到月底共 "+R.dl+" 天），今天已花 "+fmt(R.today)+(R.big?"（另外今天有 "+fmt(R.big)+" 是使用者選了「攤到月底」的支出，已平分到今天到月底，沒算在今天）":"")+"，今天"+(R.left<0?"超支 "+fmt(-R.left):"還能花 "+fmt(R.left))+"\n":"")+"分類預算："+(cb||"未設定")+"\n固定收支（App 自動記）："+(rec||"沒有")+"\n\n"+
+    "每月預算（平常每個月）："+(B?"NT$"+fmt(B):"未設定")+(mbs?"；另外設定的月份："+mbs:"")+"\n"+(R?"本月現況（首頁顯示的數字）：每天可花 NT$"+fmt(R.per)+"（預算扣掉本月固定支出後，平均分到今天到月底共 "+R.dl+" 天），今天已花 "+fmt(R.today)+(R.big?"（另外今天有 "+fmt(R.big)+" 是使用者選了「攤到月底」的支出，已平分到今天到月底，沒算在今天）":"")+"，今天"+(R.left<0?"超支 "+fmt(-R.left):"還能花 "+fmt(R.left))+"\n":"")+"分類預算："+(cb||"未設定")+"\n固定收支（App 自動記）："+(rec||"沒有")+"\n\n"+
     "工具：\n"+
     "- query_ledger：查帳。任何和金額、次數、日期有關的回答都要先查，不可以猜或編。\n"+
     "- month_report：畫出某個月的月報卡（支出、結餘、日均、預算進度、月底預估、每日累積支出曲線、分類和上月比較、平日週末、常買的東西、最大筆），並回傳同樣的數字。\n"+
@@ -4070,7 +4100,7 @@ async function monthData(y,m){
   const nm={}; E.forEach(i=>{ if(i.rid) return; const n=(i.note||"").trim(); if(!n) return; const r=nm[n]||(nm[n]={note:n,cat:i.cat,count:0,amt:0}); r.count++; r.amt+=i.amount; });
   const habits=Object.values(nm).filter(r=>r.count>=3).sort((a,b)=>b.amt-a.amt).slice(0,4);
   const top=E.filter(i=>!i.rid).sort((a,b)=>b.amount-a.amount).slice(0,3);
-  return {y,m,py,pm,dim,pdim,days,isCur,exp,inc,pexp,psame,pFull,pdays:PE.length?pspan.n:0,d0:span.d0,room:isCur?dayRoom(cur,y,m):null,fixed,pfixed,rate,prate,pending,proj,budget:+S.settings.budget||0,cats,cc,pc,count:E.length,
+  return {y,m,py,pm,dim,pdim,days,isCur,exp,inc,pexp,psame,pFull,pdays:PE.length?pspan.n:0,d0:span.d0,room:isCur?dayRoom(cur,y,m):null,fixed,pfixed,rate,prate,pending,proj,budget:budgetOf(y,m),cats,cc,pc,count:E.length,
     wdAvg:nwd?wd/nwd:0,weAvg:nwe?we/nwe:0,nwd,nwe,habits,top};
 }
 function reportSVG(d){
@@ -4291,7 +4321,7 @@ function chatTools(bub){
         const cats=(Array.isArray(q.by_cat)?q.by_cat:[]).filter(x=>x&&names.includes(x.cat)&&+x.amount>0).map(x=>({cat:x.cat,amount:Math.round(+x.amount)})).filter(x=>x.amount!==+cb0[x.cat]).slice(0,20);
         if(!tot&&!cats.length) throw new Error(t0>0||(q.by_cat||[]).length?"跟目前的預算一模一樣，沒有東西要改，卡片沒有顯示。不要再提這個預算，直接告訴使用者接下來每天只能花多少（daily_limit）。":"沒有有效的預算");
         const c=el("div","c-card"); c.append(el("h5","","套用這份預算？"));
-        if(tot>0){ const r=el("div","c-row"), t=el("div","t"); t.append(el("b","","每月總預算"),el("small","","目前 "+(S.settings.budget?"NT$"+fmt(S.settings.budget):"未設定"))); r.append(icon("wallet",PALETTE[4]),t,el("span","a","NT$"+fmt(tot))); c.append(r); }
+        if(tot>0){ const r=el("div","c-row"), t=el("div","t"); const own=(S.settings.mb||{})[mkey(now.getFullYear(),now.getMonth()+1)]; t.append(el("b","","每月總預算"),el("small","","目前 "+(S.settings.budget?"NT$"+fmt(S.settings.budget):"未設定")+(own?"（本月另設 "+fmt(own)+"，不會變）":""))); r.append(icon("wallet",PALETTE[4]),t,el("span","a","NT$"+fmt(tot))); c.append(r); }
         cats.forEach(x=>{ const r=el("div","c-row"), t=el("div","t"), cur=(S.settings.cb||{})[x.cat]; t.append(el("b","",x.cat),el("small","","目前 "+(cur?"NT$"+fmt(cur):"未設定"))); r.append(catIcon("exp",x.cat),t,el("span","a","NT$"+fmt(x.amount))); c.append(r); });
         const act=el("div","c-act"), no=el("button","btn ghost","不要"), ok=el("button","btn","套用");
         no.onclick=()=>cardDone(c,"已略過",false);
@@ -4379,7 +4409,7 @@ document.addEventListener("keydown",e=>{ if(e.key==="Escape"&&!$("#chat").hidden
 function syncAIEntry(){ const on=!!AI.s; $("#aiBtn").hidden=!on; $("#aiReport").hidden=!on||!S.items.length; $("#aiRec").hidden=!on; }
 
 /* ---------- boot ---------- */
-const APP_VER="1.27.0";
+const APP_VER="1.28.0";
 $("#appVer").textContent="日日帳 v"+APP_VER;
 try{ ["rz:vlog","rzo:sr","ririzhang:siri"].forEach(k=>localStorage.removeItem(k)); sessionStorage.removeItem("rz:srdead"); }catch(e){}
 { const box=$("#accPick"), cur=document.documentElement.dataset.accent||"";
@@ -4461,6 +4491,7 @@ Store.init().then(()=>{
   Store.watch("settings",doc=>{
     if(doc){
       S.settings.budget=+doc.budget||0;
+      { const mb=normMb(doc.mb); if(mb) S.settings.mb=mb; else delete S.settings.mb; }
       if(doc.cats&&doc.cats.exp&&doc.cats.inc) S.settings.cats=normCats(JSON.parse(JSON.stringify(doc.cats)));
       { const al=normAccts(doc.accts); if(al) S.settings.accts=al; else delete S.settings.accts; }
       S.settings.rec=Array.isArray(doc.rec)?JSON.parse(JSON.stringify(doc.rec)).filter(r=>r&&r.id&&r.amount>0&&r.day>=1&&r.day<=31):[];
