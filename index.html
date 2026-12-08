@@ -940,9 +940,10 @@ html[data-v="set"] .hero{display:none}
 .h-trip .tv{font-family:var(--f-num);font-weight:600;font-size:15px}
 
 /* extras row in sheet */
-.xrow{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin:-4px 0 10px;padding:2px 0}
-.xc{flex:none;display:inline-flex;align-items:center;gap:6px;height:34px;padding:0 12px;border-radius:999px;background:var(--soft);color:var(--muted);font-size:13px;transition:background .25s,color .25s,transform .2s var(--spring)}
+.xrow{display:flex;gap:5px;overflow-x:auto;scrollbar-width:none;margin:-4px 0 10px;padding:2px 0}
+.xc{flex:none;display:inline-flex;align-items:center;gap:5px;height:34px;padding:0 9px;border-radius:999px;background:var(--soft);color:var(--muted);font-size:13px;transition:background .25s,color .25s,transform .2s var(--spring)}
 .xc:active{transform:scale(.92)}
+.xc span[hidden]{display:none}
 .xc svg{flex:none;transition:transform .5s var(--spring)}
 .xc[aria-pressed="true"]{background:var(--ink);color:var(--surface);font-weight:500}
 .xc.open{box-shadow:inset 0 0 0 1.5px var(--ink)}
@@ -953,6 +954,26 @@ html[data-v="set"] .hero{display:none}
 .xbox{display:grid;grid-template-rows:0fr;opacity:0;transition:grid-template-rows .35s var(--ease),opacity .25s,margin .35s var(--ease)}
 .xbox.on{grid-template-rows:1fr;opacity:1;margin-bottom:12px}
 .xbox>div{min-height:0;overflow:hidden}
+.lock,.lk-cover{position:fixed;inset:0;z-index:100;background:var(--bg);color:var(--ink);display:flex;overflow:auto;padding:calc(20px + env(safe-area-inset-top,0px)) 20px calc(20px + env(safe-area-inset-bottom,0px))}
+.lk-cover{z-index:101;align-items:center;justify-content:center;color:var(--muted)}
+.lock[hidden],.lk-cover[hidden],.lk-in[hidden]{display:none}
+.lk-in{margin:auto;display:flex;flex-direction:column;align-items:center;gap:14px;width:100%;max-width:300px;text-align:center}
+.lk-in b{font-size:19px}
+.lk-ic{color:var(--muted)}
+.lk-dots{display:flex;gap:18px;margin:4px 0}
+.lk-dots i{width:14px;height:14px;border-radius:50%;border:1.5px solid var(--ink);transition:background .15s}
+.lk-dots i.on{background:var(--ink)}
+.lk-dots.no{animation:shake .4s}
+.lk-msg{min-height:20px;margin:0;font-size:13px;color:var(--muted)}
+.lk-pad{display:grid;grid-template-columns:repeat(3,72px);gap:14px 22px}
+.lk-pad button{height:72px;border-radius:50%;background:var(--surface);box-shadow:0 1px 2px rgba(15,20,40,.1),0 4px 14px -6px rgba(15,20,40,.22);color:var(--ink);font-family:var(--f-num);font-size:27px;display:grid;place-items:center;transition:transform .15s var(--spring);touch-action:manipulation;-webkit-user-select:none;user-select:none}
+.lk-pad button:active{transform:scale(.9)}
+.lk-pad button.t{background:none;box-shadow:none;font-family:inherit;font-size:15px;color:var(--muted)}
+.lk-link{min-height:44px;padding:0 16px;color:var(--muted);font-size:14px}
+.lk-in p.lk-w{margin:0;font-size:14px;line-height:1.7;color:var(--muted)}
+.lk-in .btn{width:100%}
+.lk-note{margin:12px 2px 0;font-size:13px;line-height:1.6;color:var(--muted)}
+#lockCard .csvl{display:block;margin:10px auto 0}
 .attRow{display:flex;gap:10px;overflow-x:auto;scrollbar-width:none;margin:-4px 0 10px;padding:7px 8px 2px 1px}
 .attRow[hidden]{display:none}
 .att{position:relative;flex:none}
@@ -1356,8 +1377,9 @@ button.p-row{width:100%;text-align:left}
         <div class="seg" id="modelSeg" role="group" aria-label="模型"><button data-m="claude-haiku-5-5">Haiku</button><button data-m="claude-sonnet-5-5">Sonnet</button><button data-m="claude-opus-5-5">Opus</button></div>
         <button class="csvl pv-t" id="aiWhy" data-pv="aiWhyBox" aria-expanded="false" aria-controls="aiWhyBox">AI 會看到什麼？</button><div class="pv" id="aiWhyBox" hidden><p><b>只有你用 AI 時才會送出</b>：你打的那一句或拍的收據，加上分類和付款方式的清單；問問題時，AI 會照問題查需要的帳目和統計。</p><p>直接從這支手機送到 Anthropic，不經過其他伺服器。金鑰也只存在這支手機。</p><p>費用算在你的 Anthropic 帳號。Haiku 最快也最便宜；Sonnet、Opus 比較聰明，也比較貴。</p></div>
       </div></div></div></section>
+        <section class="acd" data-k="lock" id="lockWrap" hidden><button class="acd-h" aria-expanded="false"><i data-ic="lock" data-c="9"></i><b>密碼鎖</b><em id="sumLock"></em><svg class="chev" width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="m6 3 5 5-5 5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button><div class="acd-b"><div class="acd-in"><div class="acd-p" id="lockCard"></div></div></div></section>
         <section class="acd" data-k="data"><button class="acd-h" aria-expanded="false"><i data-ic="down" data-c="11"></i><b>資料</b><em id="sumData"></em><svg class="chev" width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="m6 3 5 5-5 5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button><div class="acd-b"><div class="acd-in"><div class="acd-p"><button class="btn wide" id="exportBtn"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>匯出備份</button>
-      <button class="btn wide ghost" id="importBtn" style="margin-top:10px"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V4M7 9l5-5 5 5M5 20h14"/></svg><span>匯入備份</span></button>
+      <button class="btn wide ghost" id="importBtn" style="margin-top:10px"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V4M7 9l5-5 5 5M5 20h14"/></svg><span>匯入備份或帳單</span></button>
       <input type="file" id="importIn" accept=".json,application/json,.csv,text/csv" hidden>
       <div class="bk-links"><button class="csvl" id="encBtn">加密匯出</button><button class="csvl" id="csvBtn">匯出 CSV</button></div>
       <button class="csvl pv-t" id="pvBtn" data-pv="pvBox" aria-expanded="false" aria-controls="pvBox">資料存在哪裡？</button><div class="pv" id="pvBox" hidden></div>
@@ -1404,7 +1426,7 @@ button.p-row{width:100%;text-align:left}
       <button class="xc" id="fOwe" aria-pressed="false"></button>
       <button class="xc" id="fInst" aria-pressed="false"></button>
       <button class="xc" id="fRep" aria-pressed="false"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 3l3 3-3 3"/><path d="M4 11V9a3 3 0 0 1 3-3h13"/><path d="M7 21l-3-3 3-3"/><path d="M20 13v2a3 3 0 0 1-3 3H4"/></svg><span>重複</span></button>
-      <button class="xc" id="fAtt" type="button" aria-pressed="false"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="14" rx="3"/><circle cx="9" cy="10" r="1.6"/><path d="m5 17 5-4.5 3.5 3 2.5-2 4 3.5"/></svg><span>照片</span></button>
+      <button class="xc" id="fAtt" type="button" aria-pressed="false" aria-label="照片"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8.5A2.5 2.5 0 0 1 6.5 6H8l1.4-2h5.2L16 6h1.5A2.5 2.5 0 0 1 20 8.5v8a2.5 2.5 0 0 1-2.5 2.5h-11A2.5 2.5 0 0 1 4 16.5Z"/><circle cx="12" cy="12.5" r="3.4"/></svg><span class="n" hidden></span></button>
       <button class="xc" id="fSpr" aria-pressed="false" hidden><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg><span>攤到月底</span></button>
     </div>
     <div class="attRow" id="attRow" hidden></div>
@@ -1439,6 +1461,23 @@ button.p-row{width:100%;text-align:left}
   </div>
 </section>
 <div class="attv" id="attv" role="dialog" aria-modal="true" aria-label="照片" hidden><img id="attImg" alt="附件照片"><button type="button" id="attX" aria-label="關閉"><svg width="18" height="18" viewBox="0 0 20 20" fill="none"><path d="m5 5 10 10M15 5 5 15" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"/></svg></button></div>
+<div class="lock" id="lock" role="dialog" aria-modal="true" aria-labelledby="lkT" hidden>
+  <div class="lk-in" id="lkMain">
+    <span class="lk-ic"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="10.5" width="14" height="10" rx="3"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/></svg></span>
+    <b id="lkT">輸入密碼</b>
+    <div class="lk-dots" id="lkDots"><i></i><i></i><i></i><i></i></div>
+    <p class="lk-msg" id="lkMsg" role="status"></p>
+    <div class="lk-pad" id="lkPad"><button type="button">1</button><button type="button">2</button><button type="button">3</button><button type="button">4</button><button type="button">5</button><button type="button">6</button><button type="button">7</button><button type="button">8</button><button type="button">9</button><button type="button" class="t" id="lkCancel">取消</button><button type="button">0</button><button type="button" class="t" data-k="⌫" aria-label="刪除一位"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5h11v14H9l-6-7z"/><path d="m12 9 5 6M17 9l-5 6"/></svg></button></div>
+    <button type="button" class="lk-link" id="lkForgot">忘記密碼</button>
+  </div>
+  <div class="lk-in" id="lkWipe" hidden>
+    <b>忘記密碼</b>
+    <p class="lk-w">密碼沒辦法找回。只能清掉這台裝置上的帳目、照片、設定和 API 金鑰，之後再匯入備份檔。沒有備份的話，這些資料就拿不回來。</p>
+    <button type="button" class="btn" id="lkBack">回去輸入密碼</button>
+    <button type="button" class="lk-link" id="lkErase">清除這台裝置的資料</button>
+  </div>
+</div>
+<div class="lk-cover" id="lkCover" hidden><svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="10.5" width="14" height="10" rx="3"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/></svg></div>
 <div class="scrim scrim3" id="scrim3" hidden></div>
 <section class="sheet psheet" id="psheet" role="dialog" aria-modal="true" hidden>
   <div class="sheet-in">
@@ -1508,7 +1547,8 @@ const ICONS = {
   pen:'<path d="M4 20h4L19 9l-4-4L4 16Z"/><path d="M13.5 6.5l4 4"/>',
   star:'<path class="fill" d="M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.3-4.1 5.9-.8z"/>',
   flame:'<path d="M12 21c-3.9 0-6.5-2.6-6.5-6 0-3.6 3-5.6 3.6-9.5 2.4 1.4 4 3.8 4 6.3.9-.6 1.5-1.7 1.6-3.1 1.8 1.6 3.8 3.8 3.8 6.6 0 3.3-2.6 5.7-6.5 5.7Z"/>',
-  photo:'<rect x="3.5" y="5" width="17" height="14" rx="3"/><circle cx="9" cy="10" r="1.6"/><path d="m5 17 5-4.5 3.5 3 2.5-2 4 3.5"/>',
+  photo:'<path d="M4 8.5A2.5 2.5 0 0 1 6.5 6H8l1.4-2h5.2L16 6h1.5A2.5 2.5 0 0 1 20 8.5v8a2.5 2.5 0 0 1-2.5 2.5h-11A2.5 2.5 0 0 1 4 16.5Z"/><circle cx="12" cy="12.5" r="3.4"/>',
+  lock:'<rect x="5" y="10.5" width="14" height="10" rx="3"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/>',
   repeat:'<path d="M17 3l3 3-3 3"/><path d="M4 11V9a3 3 0 0 1 3-3h13"/><path d="M7 21l-3-3 3-3"/><path d="M20 13v2a3 3 0 0 1-3 3H4"/>',
   copy:'<rect x="8" y="8" width="12" height="12" rx="2.5"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/>',
   trash:'<path d="M4 7h16M9 7V4.5h6V7M6.5 7l1 13h9l1-13"/>',
@@ -2342,7 +2382,7 @@ function setSums(){
   { const l=bkLast(), e=$("#sumData"); e.textContent=l?"上次備份 "+bkAgo(l):"還沒備份過"; e.classList.toggle("due",bkDue()); }
 }
 function renderSettings(){
-  renderTools(); renderCbCard(); setSums();
+  renderTools(); renderCbCard(); setSums(); renderLock();
   const bi=$("#budgetIn"); if(document.activeElement!==bi) bi.value=S.settings.budget||"";
   renderMb();
   const rules=S.settings.rec||[], rc=$("#recCard"); $("#recWrap").hidden=!rules.length&&!AI.s; rc.replaceChildren();
@@ -3273,7 +3313,7 @@ function attCommit(){ const keep=(F.att||[]).slice(); ATT.del((F.att0||[]).conca
 function attLost(){ if((F.att||[]).length) toast("照片沒有存：這筆沒有留下帳目",3000); F.att=[]; attCommit(); }
 function drawAtt(){
   const b=$("#fAtt"), n=(F.att||[]).length, row=$("#attRow");
-  b.hidden=!window.indexedDB; b.setAttribute("aria-pressed",n>0); b.querySelector("span").textContent=n?"照片 "+n:"照片";
+  b.hidden=!window.indexedDB; b.setAttribute("aria-pressed",n>0); { const c=b.querySelector("span"); c.hidden=!n; c.textContent=n||""; b.setAttribute("aria-label",n?"照片，已加 "+n+" 張":"照片"); }
   row.replaceChildren(); row.hidden=!(n||F.attBusy);
   (F.att||[]).forEach((id,i)=>{
     const w=el("div","att"), th=el("button","th"), x=el("button","rm"); th.type="button"; x.type="button";
@@ -4891,7 +4931,7 @@ document.addEventListener("keydown",e=>{ if(e.key==="Escape"&&!$("#chat").hidden
 function syncAIEntry(){ const on=!!AI.s; $("#aiBtn").hidden=!on; $("#aiReport").hidden=!on||!S.items.length; $("#aiRec").hidden=!on; }
 
 /* ---------- boot ---------- */
-const APP_VER="1.35.0";
+const APP_VER="1.36.0";
 $("#appVer").textContent="日日帳 v"+APP_VER;
 try{ ["rz:vlog","rzo:sr","ririzhang:siri"].forEach(k=>localStorage.removeItem(k)); sessionStorage.removeItem("rz:srdead"); }catch(e){}
 { const box=$("#accPick"), cur=document.documentElement.dataset.accent||"";
@@ -4976,6 +5016,95 @@ try{ localStorage.removeItem("ririzhang:tour"); }catch(e){}
 { let pv=null; try{ pv=localStorage.getItem("ririzhang:ver"); localStorage.setItem("ririzhang:ver",APP_VER); }catch(e){} if(pv&&pv!==APP_VER) setTimeout(()=>toast("已更新到 v"+APP_VER),900); }
 { const vm=document.querySelector('meta[name="viewport"]'); if(vm&&!/maximum-scale/.test(vm.content)) vm.content+=",maximum-scale=1"; }
 render();
+/* ---------- 密碼鎖：只擋畫面，不加密資料；只在資料存在這台裝置時提供 ---------- */
+const LK={mode:null,buf:"",first:"",then:null,away:0,busy:false,inert:[],tick:0,arm:0};
+function pinRec(){ try{ const r=JSON.parse(localStorage.getItem("ririzhang:pin")); return r&&r.s&&r.h?r:null; }catch(e){ return null; } }
+async function pinHash(pin,salt,n){ const k=await crypto.subtle.importKey("raw",new TextEncoder().encode(pin),"PBKDF2",false,["deriveBits"]); return b64e(new Uint8Array(await crypto.subtle.deriveBits({name:"PBKDF2",salt,iterations:n,hash:"SHA-256"},k,256))); }
+async function pinSet(pin){ const salt=crypto.getRandomValues(new Uint8Array(16)), n=150000; localStorage.setItem("ririzhang:pin",JSON.stringify({s:b64e(salt),n,h:await pinHash(pin,salt,n)})); }
+async function pinCheck(pin){ const r=pinRec(); return !r||(await pinHash(pin,b64d(r.s),r.n))===r.h; }
+function pinFail(){ try{ return JSON.parse(localStorage.getItem("ririzhang:pinFail"))||{n:0,until:0}; }catch(e){ return {n:0,until:0}; } }
+const lockWait=()=>Math.max(0,Math.ceil((pinFail().until-Date.now())/1000));
+function lockCount(){ clearInterval(LK.tick); const f=()=>{ const s=lockWait(); $("#lkMsg").textContent=s?"錯太多次，"+s+" 秒後再試":""; if(!s) clearInterval(LK.tick); }; f(); LK.tick=setInterval(f,1000); }
+function lockDraw(msg){
+  const m=LK.mode;
+  $("#lkT").textContent=m==="unlock"?"輸入密碼":m==="old"?"輸入目前的密碼":m==="set1"?"設定 4 位數密碼":"再輸入一次";
+  [...$("#lkDots").children].forEach((d,i)=>d.classList.toggle("on",i<LK.buf.length));
+  $("#lkDots").setAttribute("aria-label","已輸入 "+LK.buf.length+" 位");
+  if(msg!=null) $("#lkMsg").textContent=msg;
+  $("#lkCancel").style.visibility=m==="unlock"?"hidden":"visible";
+  $("#lkForgot").style.visibility=m==="unlock"||m==="old"?"visible":"hidden";
+}
+function lockShow(mode,then){
+  const L=$("#lock"); LK.mode=mode; LK.buf=""; LK.then=then||null; clearInterval(LK.tick);
+  if(L.hidden){
+    if(document.activeElement&&document.activeElement.blur) document.activeElement.blur();
+    LK.inert=[...document.body.children].filter(c=>c!==L&&c.id!=="lkCover"&&c.tagName!=="SCRIPT"&&!c.inert); LK.inert.forEach(c=>c.inert=true);
+    L.hidden=false;
+  }
+  $("#lkMain").hidden=false; $("#lkWipe").hidden=true; lockDraw("");
+  if((mode==="unlock"||mode==="old")&&lockWait()) lockCount();
+}
+function lockHide(){ $("#lock").hidden=true; LK.mode=null; LK.buf=""; LK.first=""; LK.then=null; LK.inert.forEach(c=>c.inert=false); LK.inert=[]; clearInterval(LK.tick); }
+function lockShake(){ const d=$("#lkDots"); d.classList.remove("no"); void d.offsetWidth; d.classList.add("no"); }
+async function lockKey(k){
+  if(!LK.mode||LK.busy) return;
+  const checking=LK.mode==="unlock"||LK.mode==="old";
+  if(checking&&lockWait()){ lockCount(); return; }
+  if(k==="⌫"){ LK.buf=LK.buf.slice(0,-1); lockDraw(); return; }
+  if(LK.buf.length>=4) return;
+  LK.buf+=k; lockDraw("");
+  if(LK.buf.length<4) return;
+  LK.busy=true; const pin=LK.buf, mode=LK.mode;
+  try{
+    if(mode==="set1"){ LK.first=pin; LK.mode="set2"; LK.buf=""; lockDraw(""); }
+    else if(mode==="set2"){
+      if(pin===LK.first){ await pinSet(pin); localStorage.removeItem("ririzhang:pinFail"); lockHide(); toast("密碼鎖開好了"); render(); }
+      else { LK.mode="set1"; LK.buf=""; LK.first=""; lockShake(); lockDraw("兩次不一樣，重新設定"); }
+    }
+    else if(await pinCheck(pin)){ localStorage.removeItem("ririzhang:pinFail"); const then=LK.then; if(then) then(); else lockHide(); }
+    else {
+      const f=pinFail(); f.n++; if(f.n>=5) f.until=Date.now()+30000; localStorage.setItem("ririzhang:pinFail",JSON.stringify(f));
+      LK.buf=""; lockShake(); lockDraw("密碼不對"); if(f.n>=5) lockCount();
+    }
+  }catch(e){ LK.buf=""; lockDraw("出了點問題，再試一次"); }
+  LK.busy=false;
+}
+$("#lkPad").onclick=e=>{ const b=e.target.closest("button"); if(!b) return; if(b.id==="lkCancel"){ if(LK.mode!=="unlock") lockHide(); return; } lockKey(b.dataset.k||b.textContent.trim()); };
+{ const er=$("#lkErase"), reset=()=>{ clearTimeout(LK.arm); LK.arm=0; er.textContent="清除這台裝置的資料"; };
+  $("#lkForgot").onclick=()=>{ reset(); $("#lkMain").hidden=true; $("#lkWipe").hidden=false; };
+  $("#lkBack").onclick=()=>{ reset(); $("#lkMain").hidden=false; $("#lkWipe").hidden=true; };
+  er.onclick=async()=>{
+    if(!LK.arm){ er.textContent="再按一次就清除，拿不回來"; LK.arm=setTimeout(reset,4000); return; }
+    reset(); er.disabled=true; await ATT.clear();
+    try{ Object.keys(localStorage).filter(k=>k.startsWith("ririzhang:")||k==="rzo:key").forEach(k=>localStorage.removeItem(k)); }catch(e){}
+    location.reload();
+  };
+}
+window.addEventListener("keydown",e=>{
+  if(!LK.mode) return;
+  if(/^[0-9]$/.test(e.key)) lockKey(e.key); else if(e.key==="Backspace") lockKey("⌫"); else if(e.key==="Escape"&&LK.mode!=="unlock") lockHide();
+  if(e.key!=="Tab"&&e.key!=="Enter"&&e.key!==" ") e.preventDefault();
+  e.stopImmediatePropagation();
+},true);
+/* 離開時先蓋住畫面（多工畫面看不到帳）；超過 30 秒回來才要密碼，拍照、切出去查個金額不會被打斷 */
+document.addEventListener("visibilitychange",()=>{
+  const c=$("#lkCover");
+  if(document.hidden){ if(pinRec()&&LK.mode!=="unlock"){ LK.away=Date.now(); c.hidden=false; } }
+  else if(!c.hidden){ c.hidden=true; if(pinRec()&&Date.now()-LK.away>=30000) lockShow("unlock"); }
+});
+function renderLock(){
+  const w=$("#lockWrap"); w.hidden=Store.mode!=="local"||!(window.crypto&&crypto.subtle); if(w.hidden) return;
+  const on=!!pinRec(), c=$("#lockCard"); $("#sumLock").textContent=on?"開啟":"關閉"; c.replaceChildren();
+  if(!on){ const b=el("button","btn wide","設定密碼"); b.id="pinOn"; b.onclick=()=>lockShow("set1"); c.append(b); }
+  else {
+    const a=el("button","btn wide ghost","變更密碼"); a.id="pinChange"; a.onclick=()=>lockShow("old",()=>lockShow("set1"));
+    const x=el("button","csvl","關閉密碼鎖"); x.id="pinOff"; x.onclick=()=>lockShow("old",()=>{ localStorage.removeItem("ririzhang:pin"); lockHide(); toast("密碼鎖關掉了"); render(); });
+    c.append(a,x);
+  }
+  c.append(el("p","lk-note","打開 App，或離開超過 30 秒再回來時要輸入密碼。它只擋住畫面，不會把資料加密。"));
+}
+if(pinRec()&&window.crypto&&crypto.subtle) lockShow("unlock");
+
 Store.init().then(()=>{
   Store.watch("settings",doc=>{
     if(doc){
