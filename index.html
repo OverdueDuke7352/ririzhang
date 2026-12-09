@@ -1521,17 +1521,19 @@ button.p-row{width:100%;text-align:left}
 :root[data-accent="glass"]{
   --bg:#E9EFF7;--surface:#F9FBFF;--ink:#19273C;--muted:#4D5D74;--line:#CFD9E8;--soft:#E5ECF6;
   --accent:#2356A3;--hero1:#233B5D;--hero2:#254F8B;--hero3:#5379AB;
-  --glass-fill:rgba(241,247,255,.8);--glass-rim:rgba(69,95,130,.3);
-  --glass-focus:#D4E3F9;--glass-shine:rgba(255,255,255,.82);
-  --glass-halo:#BBD0ED;--glass-edge:#F7FAFF;
+  --glass-fill:rgba(241,247,255,.8);--glass-rim:rgba(69,95,130,.38);
+  --glass-nav-fill:rgba(228,239,255,.4);
+  --glass-focus:rgba(187,216,255,.68);--glass-shine:rgba(255,255,255,.88);
+  --glass-halo:#A6C3E9;--glass-edge:#F7FAFF;
 }
 @media (prefers-color-scheme:dark){
   :root[data-accent="glass"]:not([data-theme="light"]){
     --bg:#10151D;--surface:#1A2331;--ink:#F0F4FB;--muted:#A9BAD0;--line:#354254;--soft:#232E3F;
     --accent:#A0C5FF;--hero1:#192739;--hero2:#2B4C78;--hero3:#46658D;
-    --glass-fill:rgba(29,41,58,.86);--glass-rim:rgba(168,194,230,.32);
-    --glass-focus:#273E5C;--glass-shine:rgba(209,229,255,.24);
-    --glass-halo:#29415F;--glass-edge:#141D29;
+    --glass-fill:rgba(29,41,58,.86);--glass-rim:rgba(168,194,230,.4);
+    --glass-nav-fill:rgba(18,29,45,.55);
+    --glass-focus:rgba(68,106,152,.64);--glass-shine:rgba(209,229,255,.42);
+    --glass-halo:#3F5F88;--glass-edge:#111821;
   }
 }
 .glass-scene,.glass-pane{display:none;pointer-events:none}
@@ -1551,22 +1553,20 @@ button.p-row{width:100%;text-align:left}
 [data-accent="glass"] :is(.list,.card,.grp,.cal,.ins,.tool,.kpi){box-shadow:inset 0 0 0 1px var(--line),var(--shadow)}
 [data-accent="glass"] .tabbar-in{position:relative;z-index:1}
 [data-accent="glass"] .tcap{
-  border-radius:999px;background:var(--glass-fill);
-  box-shadow:inset 0 0 0 1px var(--glass-rim),inset 0 2px 0 var(--glass-shine),var(--sh3);
-  -webkit-backdrop-filter:blur(16px) saturate(125%);backdrop-filter:blur(16px) saturate(125%);
+  border-radius:999px;background:var(--glass-nav-fill);
+  box-shadow:inset 0 0 0 1px var(--glass-rim),inset 0 2px 2px var(--glass-shine),0 6px 18px rgba(15,32,58,.16);
+  -webkit-backdrop-filter:blur(2px) saturate(138%);backdrop-filter:blur(2px) saturate(138%);
 }
 [data-accent="glass"] .tcap::before{display:none}
 [data-accent="glass"] .glass-pane{display:block;position:absolute;inset:0;border-radius:inherit}
-[data-accent="glass"][data-glass-rendered] .tcap{
-  background:color-mix(in srgb,var(--glass-fill) 62%,transparent);
-  -webkit-backdrop-filter:none;backdrop-filter:none;
-}
-[data-accent="glass"] :is(.tlens,.tlens.drag){background:var(--glass-focus);box-shadow:inset 0 0 0 1px var(--glass-rim)}
+[data-accent="glass"][data-glass-rendered] .tabbar>canvas{opacity:.38!important}
+[data-accent="glass"] :is(.tlens,.tlens.drag){background:var(--glass-focus);box-shadow:inset 0 0 0 1px var(--glass-rim),inset 0 1px 2px var(--glass-shine)}
 [data-accent="glass"] .fab{box-shadow:inset 0 0 0 1px var(--glass-rim),inset 0 2px 0 var(--glass-shine),var(--sh3)}
 @media (max-width:420px){.acc:has(button[data-a="glass"]){grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media (prefers-reduced-transparency:reduce){
   [data-accent="glass"] .glass-scene{display:none}
   [data-accent="glass"] :is(.tcap,.month,.sbtn,.x){background:var(--surface);-webkit-backdrop-filter:none;backdrop-filter:none}
+  [data-accent="glass"] :is(.tlens,.tlens.drag){background:var(--soft)}
 }
 </style>
 <div class="glass-scene" id="glassScene" aria-hidden="true"></div>
@@ -1859,7 +1859,7 @@ async function syncGlass(){
     if(request!==glassRequest) return;
     glassLens=window.liquidGL({
       target:".glass-pane",snapshot:"#glassScene",content:false,zIndex:1,resolution:.65,
-      refraction:.02,bevelDepth:.12,bevelWidth:.19,frost:1,shadow:false,specular:false,reveal:"none",
+      refraction:.065,bevelDepth:.18,bevelWidth:.21,frost:0,shadow:false,specular:false,reveal:"none",
       on:{init(){ if(request===glassRequest) glassRoot.dataset.glassRendered=""; }}
     });
     if(!glassLens?.renderer){ glassLens?.destroy(); glassLens=null; }
@@ -5807,7 +5807,7 @@ document.addEventListener("keydown",e=>{ if(e.key==="Escape"&&!$("#chat").hidden
 function syncAIEntry(){ const on=!!AI.s; $("#aiBtn").hidden=!on; $("#aiReport").hidden=!on||!S.items.length; $("#aiRec").hidden=!on; }
 
 /* ---------- boot ---------- */
-const APP_VER="1.43.0";
+const APP_VER="1.43.1";
 $("#appVer").textContent="日日帳 v"+APP_VER;
 try{ ["rz:vlog","rzo:sr","ririzhang:siri"].forEach(k=>localStorage.removeItem(k)); sessionStorage.removeItem("rz:srdead"); }catch(e){}
 { const box=$("#accPick"), cur=document.documentElement.dataset.accent||"";
