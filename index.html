@@ -1347,18 +1347,20 @@ button.p-row{width:100%;text-align:left}
 .bk-pw{display:block;width:100%;margin-top:10px}
 
 /* Warm lifestyle palette. Other accent choices keep their existing appearance. */
-.brand-paw,.empty .empty-cat,.section-title>small{display:none}
+.brand-paw,.empty .empty-cat,.section-title>small,.hero-cat{display:none}
 .acc{grid-template-columns:repeat(4,minmax(0,1fr))}
 :root[data-accent="sakura"]{
   --color-primary:#F88387;--color-primary-soft:#F4B4B4;--color-primary-deep:#EE9CA2;
   --color-blush:#FCD0D0;--color-blush-light:#F8E6E6;--color-coral:#FFA996;--color-caramel:#C6A275;
   --color-bg:#FFFFFF;--color-bg-cream:#FAF6EF;--color-surface:#F7F7F7;--color-surface-2:#EDEDED;
-  --color-text:#333333;--color-heading:#777777;--color-text-secondary:#8B91A0;--color-text-muted:#999999;
-  --color-border:#DDDDDD;--color-divider:#EFEFEF;
+  --color-text:#30282A;--color-heading:#504449;--color-text-secondary:#8B91A0;--color-text-muted:#999999;
+  --color-border:#CDBEC2;--color-divider:#E6DCE0;
   --color-rose-text:#9C4952;--color-action-text:#49292D;--cat-line:#86535A;
   --ring-ok:var(--color-rose-text);--ring-near:#9C7146;--ring-over:var(--spend);
   --bg:var(--color-bg);--surface:var(--color-bg);--soft:var(--color-surface);--line:var(--color-border);
-  --ink:var(--color-text);--muted:#65616A;--accent:var(--color-rose-text);
+  --ink:var(--color-text);--muted:#5C5057;--accent:var(--color-rose-text);
+  --edge:#A9989E;--selected:#F5CFD3;--selected-edge:#AF616B;--pattern-wash:82%;
+  --cat-fill:#F0C3C9;--cat-detail:#AB6972;--cat-cheek:#D9909C;
   --hero1:#A44D56;--hero2:var(--color-primary);--hero3:var(--color-primary-soft);
   --r-sm:12px;--r-md:16px;--r-lg:18px;--r-xl:24px;
   --shadow:inset 0 0 0 1px var(--color-divider),0 4px 16px rgba(63,38,31,.045);
@@ -1371,11 +1373,30 @@ button.p-row{width:100%;text-align:left}
   :root[data-accent="sakura"]:not([data-theme="light"]){
     --color-bg:#1F2429;--color-bg-cream:#25282D;--color-surface:#2A2F35;--color-surface-2:#343A42;
     --color-text:#EDEDED;--color-heading:#CFBDC0;--color-rose-text:#F4B4B4;--cat-line:#F4B4B4;
-    --color-blush:#4A3436;--color-blush-light:#3F3035;--color-border:#45424A;--color-divider:#38373E;
-    --muted:#BAC0CA;--shadow:inset 0 0 0 1px var(--color-divider);
+    --color-blush:#4A3436;--color-blush-light:#3F3035;
+    --muted:#CED1D8;--shadow:inset 0 0 0 1px var(--color-divider);
+    --edge:#79686F;--selected:#5B3A44;--selected-edge:#C18492;--pattern-wash:71%;
+    --color-border:#61535C;--color-divider:#4D414A;--cat-fill:#61414B;--cat-detail:#DC9EAA;--cat-cheek:#A76675;
   }
 }
-:root[data-accent="sakura"] body{line-height:1.65}
+/* The repeated illustration sits behind opaque reading and entry surfaces. */
+:root[data-accent="sakura"] body{
+  --cat-wallpaper:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%22128%22 height=%22112%22 viewBox=%220 0 128 112%22%3E%3Cg fill=%22none%22 stroke=%22%23b36f7d%22 stroke-width=%221.5%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Cpath d=%22M13 24V12l9 6q5-1 10 1l8-7v12c3 3 4 6 3 9-2 6-8 8-16 8S13 39 11 33q-1-5 2-9Z%22/%3E%3Cpath d=%22M19 29l2 .5m10 0 2-.5m-8 4h3m44 48v-9l8 5q4-1 8 0l7-5v9q4 4 1 8-3 5-12 5t-13-5q-3-4 1-8Zm6 4 1.5 1m8.5 0 1.5-1m-6 4h2%22/%3E%3C/g%3E%3Cg fill=%22%23c19675%22%3E%3Cellipse cx=%22106%22 cy=%2224%22 rx=%222%22 ry=%222.7%22/%3E%3Cellipse cx=%22111%22 cy=%2222%22 rx=%222%22 ry=%222.7%22/%3E%3Cellipse cx=%22116%22 cy=%2224%22 rx=%222%22 ry=%222.7%22/%3E%3Cpath d=%22M105 30q6-8 12 0 1 4-6 3-7 1-6-3ZM29 87q5-7 10 0 1 4-5 3-6 1-5-3Z%22/%3E%3Ccircle cx=%2229%22 cy=%2282%22 r=%221.5%22/%3E%3Ccircle cx=%2234%22 cy=%2280%22 r=%221.5%22/%3E%3Ccircle cx=%2239%22 cy=%2282%22 r=%221.5%22/%3E%3C/g%3E%3C/svg%3E");
+  --cat-wash:color-mix(in srgb,var(--bg) var(--pattern-wash),transparent);
+  line-height:1.65;
+  background-image:linear-gradient(var(--cat-wash),var(--cat-wash)),var(--cat-wallpaper);
+  background-size:auto,128px 112px;
+}
+:root[data-accent="sakura"][data-v="list"] .hero-cat{display:block;position:absolute;pointer-events:none;right:17px;top:19px;width:104px;height:82px}
+:root[data-accent="sakura"][data-v="list"] .hero .h-total{padding-right:96px}
+:root[data-accent="sakura"][data-v="list"] #hExp{min-width:0;overflow-wrap:anywhere}
+:root[data-accent="sakura"] .hero-cat-tail{transform-box:fill-box;transform-origin:20% 88%;animation:hero-cat-sway 5.8s ease-in-out infinite}
+:root[data-accent="sakura"] .hero-cat-eyes{transform-box:fill-box;transform-origin:center;animation:hero-cat-blink 6.8s ease-in-out infinite}
+@keyframes hero-cat-sway{0%,56%,100%{transform:rotate(0)}66%{transform:rotate(12deg)}78%{transform:rotate(-6deg)}}
+@keyframes hero-cat-blink{0%,68%,77%,100%{transform:scaleY(1)}72%{transform:scaleY(.12)}}
+@media(prefers-reduced-motion:reduce){
+  :root[data-accent="sakura"] :is(.hero-cat-tail,.hero-cat-eyes){animation:none}
+}
 :root[data-accent="sakura"] .wrap{padding-inline:max(20px,env(safe-area-inset-left,0px)) max(20px,env(safe-area-inset-right,0px))}
 :root[data-accent="sakura"] .top{border-bottom:1px solid var(--color-divider);margin-bottom:12px;padding-block:8px}
 :root[data-accent="sakura"] .top, :root[data-accent="sakura"] body::before{background:var(--bg);backdrop-filter:none;-webkit-backdrop-filter:none}
@@ -1436,6 +1457,7 @@ button.p-row{width:100%;text-align:left}
 :root[data-accent="sakura"] .btn:not(.ghost):not(.wipe):active, :root[data-accent="sakura"] .pad .ok:active{background:var(--color-primary-deep)}
 :root[data-accent="sakura"] .btn.ghost{background:var(--surface);color:var(--muted);box-shadow:inset 0 0 0 1px var(--color-border);border-radius:4px}
 :root[data-accent="sakura"] .input{background:var(--color-surface)}
+:root[data-accent="sakura"] .input::placeholder{color:var(--muted);opacity:1}
 :root[data-accent="sakura"] :is(.chiprow button,.xc)[aria-pressed="true"]{background:var(--color-blush-light);color:var(--accent);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--accent) 20%,transparent)}
 :root[data-accent="sakura"] .stat-label .section-title>b{box-shadow:inset 0 -.38em var(--color-blush-light)}
 :root[data-accent="sakura"] .input:focus, :root[data-accent="sakura"] .date-field:focus-within{border-color:var(--color-primary);box-shadow:none}
@@ -1466,6 +1488,21 @@ button.p-row{width:100%;text-align:left}
   :root[data-accent="sakura"] .acc button{font-size:11px}
   :root[data-accent="sakura"] .h-budget{column-gap:8px}
 }
+:root[data-accent="sakura"] :is(.day-h,.spn-h){border-radius:var(--r-xs);background:var(--bg);padding-inline:6px}
+:root[data-accent="sakura"] :is(.list,.card,.grp,.cal,.ins,.tool,.kpi){box-shadow:inset 0 0 0 1px var(--line),0 4px 12px rgba(65,40,48,.04)}
+:root[data-accent="sakura"] :is(.input,.dq,.pad button:not(.ok),.month,.sbtn){box-shadow:inset 0 0 0 1px var(--edge)}
+:root[data-accent="sakura"] :is(.input:focus,.date-field:focus-within){outline:2px solid var(--accent);outline-offset:1px}
+:root[data-accent="sakura"] :is(.tab,.ptabs button,.seg button,.xc,.chiprow button){font-weight:500}
+:root[data-accent="sakura"] :is(.tlens,.tlens.drag,.ptabs .pl),
+:root[data-accent="sakura"] .seg::before{
+  background:var(--selected);box-shadow:inset 0 0 0 1px var(--selected-edge)
+}
+:root[data-accent="sakura"] :is(.chiprow button,.xc)[aria-pressed="true"]{
+  background:var(--selected);color:var(--ink);box-shadow:inset 0 0 0 1px var(--selected-edge);font-weight:600
+}
+:root[data-accent="sakura"] .cal .cell.sel{box-shadow:inset 0 0 0 1.5px var(--selected-edge)}
+:root[data-accent="sakura"] .fab{box-shadow:inset 0 0 0 1px #9B6F42,var(--sh3)}
+:root[data-accent="sakura"] .pad .ok{box-shadow:inset 0 0 0 1px #B85D68}
 
 </style>
 
@@ -1498,6 +1535,17 @@ button.p-row{width:100%;text-align:left}
       <g class="c2"><circle cx="128" cy="86" r="11" fill="#F0A73A"/><circle cx="128" cy="84" r="11" fill="#F9D58A"/></g>
       <path class="sp" d="M104 8l2 5 5 2-5 2-2 5-2-5-5-2 5-2z" fill="#fff"/>
       <path class="sp sp2" d="M48 30l1.5 3.5 3.5 1.5-3.5 1.5-1.5 3.5-1.5-3.5-3.5-1.5 3.5-1.5z" fill="#fff"/>
+    </svg>
+    <svg class="hero-cat" viewBox="0 0 112 88" fill="none" aria-hidden="true">
+      <ellipse cx="58" cy="76" rx="38" ry="6" fill="var(--color-blush-light)"/>
+      <path class="hero-cat-tail" d="M80 64c13-1 17-12 17-21 0-5 3-7 6-5 5 4 6 15 1 25-5 8-13 11-22 10" fill="var(--cat-fill)" stroke="var(--cat-detail)" stroke-width="1.6" stroke-linejoin="round"/>
+      <path d="M47 66c-1-12 8-22 21-22 14 0 22 10 22 22 0 7-6 12-14 12H55c-7 0-8-6-8-12Z" fill="var(--cat-fill)" stroke="var(--cat-detail)" stroke-width="1.6"/>
+      <path d="M27 44 25 26c0-2 2-3 4-1l13 10c5-1 10-1 15 0l13-10c2-2 4-1 4 1l-2 18c6 4 9 9 9 15 0 11-11 17-31 17s-31-6-31-17c0-6 3-11 8-15Z" fill="var(--cat-fill)" stroke="var(--cat-detail)" stroke-width="1.6" stroke-linejoin="round"/>
+      <path d="m30 31 1 11 8-6Zm40 0-1 11-8-6Z" fill="var(--cat-cheek)"/>
+      <path class="hero-cat-eyes" d="M34 55q4 4 8 0m16 0q4 4 8 0" stroke="var(--cat-detail)" stroke-width="1.8" stroke-linecap="round"/>
+      <path d="M48 59h4m-2 0v3m0 0q-2 3-5 2m5-2q2 3 5 2m-28-6-7-2m7 6-7 1m53-5 7-2m-7 6 7 1" stroke="var(--cat-detail)" stroke-width="1.4" stroke-linecap="round"/>
+      <path d="M57 77q8-10 15 0m1 0q8-10 15 0" stroke="var(--cat-detail)" stroke-width="1.3" stroke-linecap="round"/>
+      <path d="M14 46v8m-4-4h8m76-27v8m-4-4h8" stroke="var(--color-caramel)" stroke-width="1.4" stroke-linecap="round"/>
     </svg>
     <div class="h-label section-title">本月支出<small lang="en" aria-hidden="true">Monthly spending</small></div>
     <div class="h-total"><small>NT$</small><span id="hExp">0</span></div>
@@ -3316,7 +3364,7 @@ function swapView(previous,next,direction,live,update,horizontal=false){
 const summaryCard=$(".hero");
 const summarySurface=$(".hero-surface");
 const summaryParts=[...summaryCard.querySelectorAll(".h-label,.h-total,.h-pills")];
-const summaryExtras=[...summaryCard.querySelectorAll(".coins,.h-budget,.h-trip")];
+const summaryExtras=[...summaryCard.querySelectorAll(".coins,.hero-cat,.h-budget,.h-trip")];
 let summaryMotion=[];
 function summaryFrame(captureExtras=false){
   const r=summaryCard.getBoundingClientRect(), style=getComputedStyle(summaryCard), face=getComputedStyle(summarySurface);
@@ -5555,7 +5603,7 @@ document.addEventListener("keydown",e=>{ if(e.key==="Escape"&&!$("#chat").hidden
 function syncAIEntry(){ const on=!!AI.s; $("#aiBtn").hidden=!on; $("#aiReport").hidden=!on||!S.items.length; $("#aiRec").hidden=!on; }
 
 /* ---------- boot ---------- */
-const APP_VER="1.41.0";
+const APP_VER="1.41.1";
 $("#appVer").textContent="日日帳 v"+APP_VER;
 try{ ["rz:vlog","rzo:sr","ririzhang:siri"].forEach(k=>localStorage.removeItem(k)); sessionStorage.removeItem("rz:srdead"); }catch(e){}
 { const box=$("#accPick"), cur=document.documentElement.dataset.accent||"";
