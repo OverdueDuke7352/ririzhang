@@ -1524,7 +1524,6 @@ button.p-row{width:100%;text-align:left}
   --glass-fill:rgba(241,247,255,.8);--glass-rim:rgba(69,95,130,.38);
   --glass-nav-fill:rgba(228,239,255,.4);
   --glass-focus:rgba(187,216,255,.68);--glass-shine:rgba(255,255,255,.88);
-  --glass-halo:#A6C3E9;--glass-edge:#F7FAFF;
 }
 @media (prefers-color-scheme:dark){
   :root[data-accent="glass"]:not([data-theme="light"]){
@@ -1533,15 +1532,10 @@ button.p-row{width:100%;text-align:left}
     --glass-fill:rgba(29,41,58,.86);--glass-rim:rgba(168,194,230,.4);
     --glass-nav-fill:rgba(18,29,45,.55);
     --glass-focus:rgba(68,106,152,.64);--glass-shine:rgba(209,229,255,.42);
-    --glass-halo:#3F5F88;--glass-edge:#111821;
   }
 }
-.glass-scene,.glass-pane{display:none;pointer-events:none}
-[data-accent="glass"] .glass-scene{
-  display:block;position:fixed;inset:0;z-index:-1;
-  background:radial-gradient(75% 28% at 14% 104%,var(--glass-halo),transparent),
-    radial-gradient(48% 32% at 88% 88%,var(--glass-edge),transparent),var(--bg);
-}
+.glass-pane{display:none;pointer-events:none}
+[data-accent="glass"] #glassScene{min-height:100dvh;background:var(--bg)}
 [data-accent="glass"] .top{background:var(--bg)}
 [data-accent="glass"] :is(.month,.sbtn,.x){background:var(--glass-fill);box-shadow:inset 0 0 0 1px var(--glass-rim)}
 [data-accent="glass"] .hero-surface{
@@ -1559,19 +1553,21 @@ button.p-row{width:100%;text-align:left}
 }
 [data-accent="glass"] .tcap::before{display:none}
 [data-accent="glass"] .glass-pane{display:block;position:absolute;inset:0;border-radius:inherit}
-[data-accent="glass"][data-glass-rendered] .tabbar>canvas{opacity:.38!important}
+[data-accent="glass"]:not([data-glass-rendered]) .tabbar>canvas{opacity:0!important}
+[data-accent="glass"][data-glass-rendered] .tcap{
+  background:color-mix(in srgb,var(--glass-nav-fill) 58%,transparent);
+  -webkit-backdrop-filter:none;backdrop-filter:none;
+}
+[data-accent="glass"] .tab{text-shadow:0 0 6px var(--surface),0 0 2px var(--surface)}
 [data-accent="glass"] :is(.tlens,.tlens.drag){background:var(--glass-focus);box-shadow:inset 0 0 0 1px var(--glass-rim),inset 0 1px 2px var(--glass-shine)}
 [data-accent="glass"] .fab{box-shadow:inset 0 0 0 1px var(--glass-rim),inset 0 2px 0 var(--glass-shine),var(--sh3)}
 @media (max-width:420px){.acc:has(button[data-a="glass"]){grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media (prefers-reduced-transparency:reduce){
-  [data-accent="glass"] .glass-scene{display:none}
   [data-accent="glass"] :is(.tcap,.month,.sbtn,.x){background:var(--surface);-webkit-backdrop-filter:none;backdrop-filter:none}
   [data-accent="glass"] :is(.tlens,.tlens.drag){background:var(--soft)}
 }
 </style>
-<div class="glass-scene" id="glassScene" aria-hidden="true"></div>
-
-<div class="wrap">
+<div class="wrap" id="glassScene">
   <header class="top">
     <div class="logo">
       <svg viewBox="0 0 34 34" aria-hidden="true"><defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="var(--hero3)"/><stop offset="1" stop-color="var(--hero1)"/></linearGradient></defs><rect width="34" height="34" rx="10" fill="url(#lg)"/><circle cx="17" cy="17" r="8.5" fill="var(--gold)"/><circle cx="17" cy="17" r="6" fill="none" stroke="#fff" stroke-opacity=".6" stroke-width="1.4"/><path d="M14.2 14.5 17 18l2.8-3.5M17 18v4M14.6 19.4h4.8" stroke="#fff" stroke-width="1.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
@@ -1838,11 +1834,34 @@ button.p-row{width:100%;text-align:left}
 const $ = s => document.querySelector(s);
 const ACCENTS=[["sakura","奶油櫻粉","#F88387","#FCD0D0"],["","晴空藍","#2F6BF0","#6FA6FF"],["grape","葡萄紫","#7C3AED","#B79CFF"],["lake","湖水青","#0E7C9B","#4CC3DC"],["glass","流光玻璃","#263B57","#AFCAED"]];
 const glassRoot=document.documentElement;
+const glassScene=$("#glassScene");
 const reducedTransparency=matchMedia("(prefers-reduced-transparency:reduce)");
 const glassDark=matchMedia("(prefers-color-scheme:dark)");
-let glassLens, glassLoad, glassRequest=0;
+const glassMotion=matchMedia("(prefers-reduced-motion:reduce)");
+let glassLens, glassLoad, glassView, glassRequest=0, glassRefresh=0, glassRevision=0;
+const glassChanges=new MutationObserver(refreshGlass);
+function refreshGlass(){
+  clearTimeout(glassRefresh);
+  if(glassView!==glassRoot.dataset.v) delete glassRoot.dataset.glassRendered;
+  const lens=glassLens;
+  const revision=++glassRevision;
+  glassRefresh=setTimeout(async ()=>{
+    const renderer=lens?.renderer;
+    if(!renderer||lens!==glassLens) return;
+    // LiquidGL scrolls the existing texture with the page. Refresh only after the DOM settles.
+    const updated=await renderer.captureSnapshot();
+    if(lens!==glassLens||revision!==glassRevision) return;
+    if(updated){
+      glassView=glassRoot.dataset.v;
+      glassRoot.dataset.glassRendered="";
+    }
+    else if(renderer._capturing) refreshGlass();
+  },360);
+}
 async function syncGlass(){
   const request=++glassRequest;
+  glassChanges.disconnect();
+  clearTimeout(glassRefresh);
   delete glassRoot.dataset.glassRendered;
   glassLens?.destroy();
   glassLens=null;
@@ -1857,12 +1876,19 @@ async function syncGlass(){
     });
     await glassLoad;
     if(request!==glassRequest) return;
+    glassScene.querySelector(".ai-set")?.setAttribute("data-liquid-ignore","");
     glassLens=window.liquidGL({
-      target:".glass-pane",snapshot:"#glassScene",content:false,zIndex:1,resolution:.65,
-      refraction:.065,bevelDepth:.18,bevelWidth:.21,frost:0,shadow:false,specular:false,reveal:"none",
-      on:{init(){ if(request===glassRequest) glassRoot.dataset.glassRendered=""; }}
+      target:".glass-pane",snapshot:"#glassScene",content:false,zIndex:8,resolution:.9,
+      refraction:.105,aberration:.3,bevelDepth:.19,bevelWidth:.2,magnify:1.08,
+      frost:0,shadow:false,specular:!glassMotion.matches,reveal:"none",
+      on:{init(){
+        if(request!==glassRequest) return;
+        glassView=glassRoot.dataset.v;
+        glassRoot.dataset.glassRendered="";
+      }}
     });
-    if(!glassLens?.renderer){ glassLens?.destroy(); glassLens=null; }
+    if(glassLens?.renderer) glassChanges.observe(glassScene,{childList:true,subtree:true,attributes:true,attributeFilter:["hidden"]});
+    else{ glassLens?.destroy(); glassLens=null; }
   }catch(e){ /* CSS glass remains available when the renderer cannot load. */ }
 }
 function setAccent(a){
@@ -1875,6 +1901,7 @@ try{ savedAccent=localStorage.getItem("ririzhang:accent"); }catch(e){}
 setAccent(ACCENTS.some(x=>x[0]===savedAccent)?savedAccent:"sakura");
 reducedTransparency.addEventListener("change",syncGlass);
 glassDark.addEventListener("change",syncGlass);
+glassMotion.addEventListener("change",syncGlass);
 document.addEventListener("visibilitychange",syncGlass);
 const PALETTE = ["#E0662F","#2A7BC0","#D4405F","#7A55D0","#1F9562","#D08A10","#11899A","#8A5F3E","#4D63C2","#C0478D","#5E8A22","#6B6F78"];
 const ICONS = {
@@ -5807,7 +5834,7 @@ document.addEventListener("keydown",e=>{ if(e.key==="Escape"&&!$("#chat").hidden
 function syncAIEntry(){ const on=!!AI.s; $("#aiBtn").hidden=!on; $("#aiReport").hidden=!on||!S.items.length; $("#aiRec").hidden=!on; }
 
 /* ---------- boot ---------- */
-const APP_VER="1.43.1";
+const APP_VER="1.43.2";
 $("#appVer").textContent="日日帳 v"+APP_VER;
 try{ ["rz:vlog","rzo:sr","ririzhang:siri"].forEach(k=>localStorage.removeItem(k)); sessionStorage.removeItem("rz:srdead"); }catch(e){}
 { const box=$("#accPick"), cur=document.documentElement.dataset.accent||"";
