@@ -1,5 +1,5 @@
-const C="rrz-1.43.2-mxgshizs";
-const CORE=["./","index.html","anthropic-sdk.js","liquidGL.js","manifest.webmanifest","icon-180.png","icon-192.png","icon-512.png"];
+const C="rrz-1.42.0-mxgt318u";
+const CORE=["./","index.html","anthropic-sdk.js","manifest.webmanifest","icon-180.png","icon-192.png","icon-512.png"];
 self.addEventListener("install",e=>{ e.waitUntil(caches.open(C).then(c=>c.addAll(CORE.map(u=>new Request(u,{cache:"reload"})))).then(()=>self.skipWaiting())); });
 self.addEventListener("activate",e=>{ e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k.startsWith("rrz-")&&k!==C).map(k=>caches.delete(k)))).then(()=>self.clients.claim())); });
 self.addEventListener("fetch",e=>{
