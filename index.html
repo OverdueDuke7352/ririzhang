@@ -1953,6 +1953,11 @@ const recDone=new Set();
 const el=(tag,cls,text)=>{ const e=document.createElement(tag); if(cls) e.className=cls; if(text!=null) e.textContent=text; return e; };
 const prevOf=(y,m)=>m===1?[y-1,12]:[y,m-1];
 const itemsOf=doc=>Object.values((doc&&doc.items)||{}).filter(i=>i&&!i.del&&i.id);
+function okDate(s){
+  if(typeof s!=="string"||!/^\d{4}-\d{2}-\d{2}$/.test(s)) return null;
+  const d=new Date(s+"T00:00:00Z");
+  return Number.isFinite(d.getTime())&&d.toISOString().slice(0,10)===s?s:null;
+}
 const dstr=d=>d.getFullYear()+"-"+p2(d.getMonth()+1)+"-"+p2(d.getDate());
 const sum=a=>a.reduce((s,i)=>s+i.amount,0);
 const bucket=h=>h<5?4:h<10?0:h<14?1:h<17?2:h<22?3:4;
@@ -3066,13 +3071,13 @@ function aiPrompt(extra,img){
     "只回 JSON 陣列，例如 [{\"type\":\"exp\",\"cat\":\"餐飲\",\"amount\":180,\"note\":\"牛肉麵\",\"acct\":\"現金\",\"date\":\""+todayStr()+"\"}]。看不出任何金額就回 []。\n\n"+extra;
 }
 // 一句話的付款方式必須有原文依據。照片與對話維持各自的預設。
-function sentenceAcct(o,text){
+function sentenceAcct(o,text,shared){
   const norm=s=>s.normalize("NFKC").toLowerCase().replace(/\s/g,"");
   const input=norm(text), hint=typeof o.acctText==="string"?norm(o.acctText):input;
   if(!hint||!input.includes(hint)) return "現金";
   const methods=accts().map(a=>a[0]).filter(n=>hint.includes(norm(n)));
   if(methods.includes(o.acct)) return o.acct;
-  if(typeof o.acctText!=="string"&&(!hasAcct(o.acct)||o.acct==="現金")) return "現金";
+  if(shared&&typeof o.acctText!=="string"&&(!hasAcct(o.acct)||o.acct==="現金")) return "現金";
   if(methods.length===1) return methods[0];
   const aliases=[["信用卡",/刷(?:了)?卡|刷信用|卡付|creditcard/],["銀行轉帳",/轉帳|轉賬|匯款|匯入|匯出/],["行動支付",/支付寶|街口|(?:line|apple|google|台灣|samsung)pay|全支付|悠遊付/]];
   const matches=aliases.filter(([name,re])=>hasAcct(name)&&re.test(hint));
@@ -3080,7 +3085,8 @@ function sentenceAcct(o,text){
 }
 function cleanAI(arr,text){
   if(!Array.isArray(arr)) return [];
-  return arr.slice(0,12).map(o=>{
+  const parts=typeof text==="string"?text.split(/[，,、；;。\n]+/).filter(v=>v.trim()):[];
+  return arr.slice(0,12).map((o,index)=>{
     if(!o||typeof o!=="object") return null;
     const type=o.type==="inc"?"inc":"exp", names=(S.settings.cats[type]||[]).map(c=>c[0]);
     const at=activeTrip(), fxA=at&&at.cur!=="TWD"&&+o.fx>0?Math.round(+o.fx*100)/100:0;
@@ -3094,8 +3100,10 @@ function cleanAI(arr,text){
     let fx=null; if(fxA){ fx={c:at.cur,a:amount,r:at.rate}; amount=Math.round(amount*at.rate); }
     if(!amount||amount>99999999) return null;
     const nc=typeof o.cat==="string"?o.cat.trim():"", cat=names.includes(nc)?nc:okNewCat(nc)&&nc!=="其他"&&names.length<40?(PEND_CAT[type+"|"+nc]=PICK.includes(o.icon)?o.icon:"tag",nc):(names.includes("其他")?"其他":names[0]);
-    const acct=typeof text==="string"?sentenceAcct(o,text):hasAcct(o.acct)?o.acct:defAcct();
-    const date=typeof o.date==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(o.date)&&!isNaN(new Date(o.date+"T00:00:00"))?o.date:todayStr();
+    const shared=parts.length!==arr.length;
+    const source=shared||typeof o.acctText==="string"?text:parts[index];
+    const acct=typeof text==="string"?sentenceAcct(o,source,shared):hasAcct(o.acct)?o.acct:defAcct();
+    const date=okDate(o.date)||todayStr();
     const r={type,cat,amount,acct,date,note:String(o.note||"").trim().slice(0,40)}; if(lines) r.lines=lines; if(fx) r.fx=fx; return r;
   }).filter(Boolean);
 }
@@ -3110,7 +3118,9 @@ async function runAI(text,img,src){
                   "如果是網購 App 的訂單畫面、一張圖裡有好幾張訂單，仍然整張記成一筆，但 lines 改成每張訂單一項：name 是商品（簡短），amount 用那張訂單實付的「訂單金額」，不要用劃掉的原價或商品單價。"
                  :"輸入：「"+text+"」";
   try{
-    const list=cleanAI(await AI.s.json(aiPrompt(extra,img),opts),img?undefined:text);
+    const response=await AI.s.json(aiPrompt(extra,img),opts);
+    if(opts.signal.aborted) return -1;
+    const list=cleanAI(response,img?undefined:text);
     res=list.length;
     if(!list.length) magicNo();
     else { AI.pending=AI.pending.concat(list); if(!img) $("#aiIn").value=""; }
@@ -3128,6 +3138,14 @@ async function runAI(text,img,src){
     syncMagic(); renderAI();
   }
   return res;
+}
+function clearEntryDrafts(){
+  AI.stopQ=true;
+  AI.ctl?.abort();
+  AI.pending=[];
+  $("#aiIn").value="";
+  $("#aiOut").replaceChildren();
+  syncMagic();
 }
 function renderAI(){
   const box=$("#aiOut"); box.replaceChildren();
@@ -3151,7 +3169,14 @@ function renderAI(){
     const shown=p.amount||(p.lines||[]).filter(lineInst).reduce((s,l)=>s+l.a,0);
     b.append(catIcon(p.type,p.cat),t,el("div","a"+(p.type==="inc"?" inc":""),(p.type==="inc"?"+":"−")+fmt(shown)));
     const x=el("button","ai-x"); x.setAttribute("aria-label","移除"); x.innerHTML='<svg width="12" height="12" viewBox="0 0 20 20" fill="none"><path d="m5 5 10 10M15 5 5 15" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>';
-    x.onclick=()=>{ c.classList.add("out"); setTimeout(()=>{ const k=AI.pending.indexOf(p); if(k>=0) AI.pending.splice(k,1); renderAI(); },reduce?0:270); };
+    x.onclick=()=>{
+      const k=AI.pending.indexOf(p); if(k<0) return;
+      AI.pending.splice(k,1);
+      const save=box.querySelector(".ai-act .btn:not(.ghost)");
+      if(save&&AI.pending.length) save.textContent="全部記下 "+AI.pending.length;
+      else if(save) save.parentElement.remove();
+      c.inert=true; c.classList.add("out"); setTimeout(()=>c.remove(),reduce?0:270);
+    };
     c.append(b,x); box.append(c);
   });
   if(AI.pending.length&&!AI.busy){
@@ -3180,9 +3205,9 @@ async function runImages(files){
   if(!files.length||!AI.s||!AI.img||AI.busy) return;
   AI.qTotal=files.length; AI.stopQ=false;
   const bad=[];
-  for(let i=0;i<files.length&&!AI.stopQ&&AI.s;i++){ AI.qIdx=i+1; const im=await shrink(files[i]); if(await runAI("",im)===-2) bad.push(im); }
+  for(let i=0;i<files.length&&!AI.stopQ&&AI.s;i++){ AI.qIdx=i+1; const im=await shrink(files[i]); if(AI.stopQ) break; if(await runAI("",im)===-2) bad.push(im); }
   AI.qTotal=0; AI.qIdx=0;
-  if(bad.length) snack(AI.errMsg+(bad.length>1?"（"+bad.length+" 張）":""),()=>runImages(bad),"重試",6000);
+  if(!AI.stopQ&&bad.length) snack(AI.errMsg+(bad.length>1?"（"+bad.length+" 張）":""),()=>runImages(bad),"重試",6000);
 }
 $("#camBtn").onclick=()=>$("#camIn").click();
 $("#picBtn").onclick=()=>$("#picIn").click();
@@ -3884,6 +3909,7 @@ async function importCSV(file,text){
   rows.slice(1).forEach((r,ri)=>{
     const dm=cell(r,ci.date).replace(/\//g,"-").match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/); if(!dm){ skip.push(ri+2); return; }
     const date=dm[1]+"-"+p2(+dm[2])+"-"+p2(+dm[3]);
+    if(!okDate(date)){ skip.push(ri+2); return; }
     const amount=Math.round(Math.abs(+cell(r,ci.amt).replace(/[^\d.-]/g,""))); if(!amount||amount>99999999){ skip.push(ri+2); return; }
     const type=/收入|inc/i.test(cell(r,ci.type))?"inc":"exp";
     const cat=(cell(r,ci.cat)||"其他").slice(0,6), L=S.settings.cats[type];
@@ -3934,7 +3960,7 @@ async function restoreBackup(d){
     if(Object.keys(d.owe).length) await Store.putItems("owe",d.owe);
     S.settings=st; await Store.saveSettings(st);
     try{ if(d.prefs.lastAcct) localStorage.setItem("ririzhang:lastAcct",d.prefs.lastAcct); if(document.getElementById("modelSeg")&&d.prefs.model&&/^claude-[a-z0-9-]+$/.test(d.prefs.model)) localStorage.setItem("rzo:model",d.prefs.model); }catch(e){}
-    recDone.clear(); AI.pending=[]; ZS.old=null; ZS.mode=false; ZS.open=false;
+    recDone.clear(); clearEntryDrafts(); ZS.old=null; ZS.mode=false; ZS.open=false;
     celebrate(); toast("已還原 "+d.n+" 筆"+(attFail?"，但照片沒有還原成功":""),attFail?4000:2000); render();
   }catch(e){ toast("還原失敗"); }
   b.classList.remove("busy");
@@ -3997,7 +4023,7 @@ async function importFile(f){
       await Store.saveSettings(S.settings);
       CH.msgs=[]; CATAI.m={}; try{ localStorage.removeItem("ririzhang:chat"); localStorage.removeItem("ririzhang:catAI"); }catch(e){}
       await Store.wipe(keys); await ATT.clear();
-      recDone.clear(); AI.pending=[]; ZS.old=null; ZS.mode=false; ZS.open=false;
+      recDone.clear(); clearEntryDrafts(); ZS.old=null; ZS.mode=false; ZS.open=false;
       try{ Object.keys(localStorage).filter(k=>k.startsWith("ririzhang:recap:")||k==="ririzhang:lastAcct").forEach(k=>localStorage.removeItem(k)); }catch(e){}
       render(); toast("已清除");
     }catch(e){}
@@ -5297,7 +5323,7 @@ sheetSwipe($("#psheet"),$("#scrim3"),closePanel);
 const CH={msgs:[],busy:false,ctl:null,img:null};
 try{ const v=JSON.parse(localStorage.getItem("ririzhang:chat")||"[]"); if(Array.isArray(v)) CH.msgs=v.filter(m=>m&&(m.role==="user"||m.role==="assistant")&&typeof m.content==="string").slice(-30); }catch(e){}
 const saveChat=()=>{ try{ localStorage.setItem("ririzhang:chat",JSON.stringify(CH.msgs.slice(-30))); }catch(e){} };
-const okDate=s=>typeof s==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(s)?s:null;
+
 const mdShort=d=>(+d.slice(5,7))+"/"+(+d.slice(8,10));
 function weekOf(d){ const x=new Date(d+"T00:00:00"); x.setDate(x.getDate()-((x.getDay()+6)%7)); return dstr(x); }
 async function chatItems(){
@@ -5736,7 +5762,7 @@ document.addEventListener("keydown",e=>{ if(e.key==="Escape"&&!$("#chat").hidden
 function syncAIEntry(){ const on=!!AI.s; $("#aiBtn").hidden=!on; $("#aiReport").hidden=!on||!S.items.length; $("#aiRec").hidden=!on; }
 
 /* ---------- boot ---------- */
-const APP_VER="1.44.0";
+const APP_VER="1.44.1";
 $("#appVer").textContent="日日帳 v"+APP_VER;
 try{ ["rz:vlog","rzo:sr","ririzhang:siri"].forEach(k=>localStorage.removeItem(k)); sessionStorage.removeItem("rz:srdead"); }catch(e){}
 { const box=$("#accPick"), cur=document.documentElement.dataset.accent||"";
