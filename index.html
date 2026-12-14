@@ -3065,7 +3065,7 @@ function aiPrompt(extra,img){
   return "你是記帳助理，把輸入轉成記帳紀錄。\n"+
     "今天是 "+todayStr()+"（星期"+WEEK[d.getDay()]+"）。\n"+
     "支出分類："+names("exp")+"\n收入分類："+names("inc")+"\n"+
-    "支付方式："+accts().map(a=>a[0]).join("、")+(img?"；沒提到就用「"+defAcct()+"」。":"；逐筆判斷。LP（不分大小寫）代表 LINE Pay，只適用於該筆，acctText 請保留原文 LP，不要放進品名。acctText 抄錄這筆付款方式的原文，沒提就填空字串且 acct 固定現金，不沿用其他筆的付款方式。")+"\n"+
+    "支付方式："+accts().map(a=>a[0]).join("、")+(img?"；沒提到就用「"+defAcct()+"」。":"；逐筆判斷。每筆另附 source 為該筆完整原文（照抄含週期及付款方式），每月、每週、每年固定收支只回一筆，不展開，不把週期寫進品名。薪資入帳為收入，代扣為支出。LP（不分大小寫）代表 LINE Pay，只適用於該筆，acctText 請保留原文 LP，不要放進品名。acctText 抄錄這筆付款方式的原文，沒提就填空字串且 acct 固定現金，不沿用其他筆的付款方式。")+"\n"+
     (()=>{ const t=activeTrip(); return t&&t.cur!=="TWD"?"使用者正在旅行（"+t.name+"），當地貨幣是"+CUR[t.cur][2]+"（"+t.cur+"），1 "+t.cur+" ≈ "+t.rate+" 新台幣。金額若是"+CUR[t.cur][2]+"、或沒標幣別但明顯是當地消費，另外給 fx（原幣金額數字），amount 用匯率換算成新台幣整數。\n":""; })()+
     "規則：type 是 exp（支出）或 inc（收入）；amount 是新台幣正整數；cat 優先從對應清單挑（大致符合就用現有的，例如飲料、早餐都算餐飲）；都不適合就新創一個 2 到 4 個字、通用的分類名稱（例如寵物、保險、訂閱），並加上 icon，從 "+PICK.join("、")+" 挑最像的；完全看不出是什麼才用「其他」；note 是 2 到 8 個字的繁體中文品名；date 是 YYYY-MM-DD，「昨天」「上週五」這類要換算，沒提到就是今天；acct 從支付方式挑。\n"+
     "只回 JSON 陣列，例如 [{\"type\":\"exp\",\"cat\":\"餐飲\",\"amount\":180,\"note\":\"牛肉麵\",\"acct\":\"現金\",\"date\":\""+todayStr()+"\"}]。看不出任何金額就回 []。\n\n"+extra;
@@ -3088,6 +3088,60 @@ function sentenceAcct(o,text,shared){
   const matches=aliases.filter(([name,re])=>hasAcct(name)&&re.test(hint));
   return matches.find(([name])=>name===o.acct)?.[0]||(matches.length===1?matches[0][0]:"現金");
 }
+// 只有原句明確指定的週期才建立規則，日期仍交給既有 recDays 處理短月。
+function sentenceRule(raw){
+  if(!raw) return null;
+  const digits="零一二三四五六七八九";
+  const t=raw.normalize("NFKC").replace(/\s/g,"").replace(/兩/g,"二").replace(/月的/g,"月").replace(/個月份/g,"個月")
+    .replace(/[一二三四五六七八九十]+(?=月|日|號)/g,v=>{
+      const [a,b]=v.split("十");
+      return b===undefined?String(digits.indexOf(a)):String((a?digits.indexOf(a):1)*10+(b?digits.indexOf(b):0));
+    });
+  if(/取消|停止|不要|不再|不是|僅此|只有這次|只記|暫停|隔週|隔周|隔月|每隔[2-9]|每個?月(?:第|最後一個|最後1個)|每個?月(?:初|底)?(?:到|至)|(?:限|持續|共)\d+個?月|每個?月\d+[日號](?:和|及|跟|、)\d+|共\d+期|分期|每月\d+到/.test(t)) return null;
+  const cadence=t.includes("每")?t:t.replace(/(?:上|下|這|那|本|今|明|去|前|後|[0-9])(?:個)?(?:月|年|週)(?=繳|付)/g," ");
+  const m=cadence.match(/每(?:隔)?(?:1|一)?個?(月|週|周|星期|禮拜|年)|月月|年年|週週|(?:月|年|週)(?:繳|付)|按(?:月|年|週)|固定(月初|月底|月末)|(?:^|[^0-9])(?:一|1)個?(?:月|週|星期|禮拜|年)(?:一|1)次/);
+  if(!m) return null;
+  const now=new Date(), y=now.getFullYear(), mon=now.getMonth()+1;
+  const fq=/年/.test(m[0])?"y":/週|周|星期|禮拜/.test(m[0])?"w":"m";
+  const start=new Date(y,now.getMonth()+(/下個?月(?:起|開始|才|生效)?/.test(t)?1:0),1);
+  let year=start.getFullYear(), month=start.getMonth()+1, day=now.getDate();
+  if(fq==="w"){
+    const v=t.match(/(?:週|周|星期|禮拜)(?:的|固定)?([日天一二三四五六]|[1-7](?!\d))/);
+    const wd=v?(v[1]==="天"?0:/\d/.test(v[1])?+v[1]%7:WD.indexOf(v[1])):now.getDay();
+    const base=/下個?月/.test(t)?start:new Date(y,mon-1,day);
+    if(/下(?:個)?(?:週|周|星期|禮拜)/.test(t)) base.setDate(base.getDate()+7-(base.getDay()+6)%7);
+    base.setDate(base.getDate()+(wd-base.getDay()+7)%7);
+    return {fq,date:dstr(base),day:base.getDate(),wd};
+  }
+  if(fq==="y"){
+    const md=t.match(/(\d{1,2})(?:月|\/)(\d{1,2})(?:日|號|$|[^\d])/);
+    if(md){ month=+md[1]; day=+md[2]; }
+    else if(/每年\d+月/.test(t)) month=+t.match(/每年(\d+)月/)[1];
+    if(/明年/.test(t)) year=y+1;
+    if(month<1||month>12||day<1||day>new Date(2000,month,0).getDate()) return null;
+  }else{
+    const n=t.match(/(?:^|[^\d])(\d{1,2})(?:日(?!圓|幣)|號)/);
+    if(/月(?:底|末|最後(?:1|一)天)/.test(t)) day=31;
+    else if(/月初/.test(t)) day=1;
+    else if(n) day=+n[1];
+    if(day<1||day>31) return null;
+  }
+  const date=dstr(new Date(year,month-1,Math.min(day,new Date(year,month,0).getDate())));
+  return {fq,date,day,mon:month};
+}
+function saveSentenceRule(p){
+  const {type,cat,amount,acct,note,date,rule}=p;
+  const rules=S.settings.rec||[];
+  const same=rules.some(r=>r.type===type&&r.amount===amount&&r.acct===acct&&r.note===note&&recFq(r)===rule.fq&&
+    (rule.fq==="w"?+r.wd===rule.wd:+r.day===rule.day&&(rule.fq!=="y"||+r.mon===rule.mon)));
+  if(same){ toast("已有相同的固定收支"); return; }
+  const r={id:uid().slice(-7),type,cat,amount,acct,note,from:keyOf(date),fd:date,day:rule.day,fq:rule.fq};
+  if(r.fq==="w") r.wd=rule.wd;
+  if(r.fq==="y") r.mon=rule.mon;
+  S.settings.rec=rules.concat(r);
+  Store.saveSettings(S.settings).catch(()=>{});
+  applyRecurring();
+}
 function cleanAI(arr,text){
   if(!Array.isArray(arr)) return [];
   const parts=typeof text==="string"?text.split(/[，,、；;。\n]+/).filter(v=>v.trim()):[];
@@ -3106,10 +3160,12 @@ function cleanAI(arr,text){
     if(!amount||amount>99999999) return null;
     const nc=typeof o.cat==="string"?o.cat.trim():"", cat=names.includes(nc)?nc:okNewCat(nc)&&nc!=="其他"&&names.length<40?(PEND_CAT[type+"|"+nc]=PICK.includes(o.icon)?o.icon:"tag",nc):(names.includes("其他")?"其他":names[0]);
     const shared=parts.length!==arr.length;
-    const source=shared?text:parts[index];
+    const quote=typeof o.source==="string"&&o.source.trim()&&text?.includes(o.source)?o.source:null;
+    const source=arr.length===1?text:!shared?parts[index]:quote||text;
     const acct=typeof text==="string"?sentenceAcct(o,source,shared):hasAcct(o.acct)?o.acct:defAcct();
-    const date=okDate(o.date)||todayStr();
-    const r={type,cat,amount,acct,date,note:String(o.note||"").trim().slice(0,40)}; if(lines) r.lines=lines; if(fx) r.fx=fx; return r;
+    const rule=typeof text==="string"&&!fx&&!lines&&(!shared||quote||arr.length===1)?sentenceRule(source):null;
+    const date=rule?rule.date:okDate(o.date)||todayStr();
+    const r={type,cat,amount,acct,date,note:String(o.note||"").trim().slice(0,40)}; if(rule) r.rule=rule; if(lines) r.lines=lines; if(fx) r.fx=fx; return r;
   }).filter(Boolean);
 }
 async function runAI(text,img,src){
@@ -3166,6 +3222,7 @@ function renderAI(){
     const t=el("div","t"); t.append(el("b","",p.note||p.cat));
     const md=p.date!==todayStr()?(+p.date.slice(5,7))+"/"+(+p.date.slice(8,10)):null;
     const sm=el("small","",[p.note?p.cat:null,p.acct,md].filter(Boolean).join(" · "));
+    if(p.rule) sm.append(el("span","lc",p.rule.fq==="m"&&p.rule.day===31?"每月底":recLabel(p.rule)));
     if(p.lines&&p.lines.length) sm.append(el("span","lc",p.lines.filter(l=>l.on).length+"/"+p.lines.length));
     if(p.owe&&p.owe.who) sm.append(el("span","lc",p.owe.who+" "+fmt(p.owe.a)));
     (p.lines||[]).filter(lineInst).forEach(l=>sm.append(el("span","lc",(l.n||"分期")+" "+l.i+" 期")));
@@ -4198,11 +4255,11 @@ function openSheet(item,pre,isDraft){
   F.type=item?item.type:(p.type||"exp"); F.cat=item?item.cat:(p.cat||null);
   F.acct=item?(item.acct||"現金"):(p.acct&&(hasAcct(p.acct)||(isDraft&&(p.acct==="現金"||p.acct==="行動支付")))?p.acct:defAcct());
   F.expr=item?String(item.amount):(p.amount?String(p.amount):"");
-  F.pre=auto&&!!p.amount; F.autoNote=auto&&!!p.note; F.rep=!!(item&&item.rid); F.spr=!!(item&&item.spread); F.catLock=false; F.catBy=null; clearTimeout(F.catT); clearTimeout(CATAI.t); CATAI.tok++; catWait(false); closeCatEd();
+  F.pre=auto&&!!p.amount; F.autoNote=auto&&!!p.note; F.rep=!!(item&&item.rid||isDraft&&p.rule); F.spr=!!(item&&item.spread); F.catLock=false; F.catBy=null; clearTimeout(F.catT); clearTimeout(CATAI.t); CATAI.tok++; catWait(false); closeCatEd();
   $("#fDate").value=item?item.date:(p.date||(S.view==="cal"&&S.selDay?S.selDay:(isCurMonth()?todayStr():S.y+"-"+p2(S.m)+"-01")));
   $("#fNote").value=item?(item.note||""):(p.note||"");
   $("#fRep").setAttribute("aria-pressed",F.rep);
-  { const rr=item&&item.rid?(S.settings.rec||[]).find(x=>x.id===item.rid):null; F.fq=rr?recFq(rr):"m"; }
+  { const rr=item&&item.rid?(S.settings.rec||[]).find(x=>x.id===item.rid):null; F.fq=recFq(rr||(isDraft&&p.rule)); }
   F.lines=linesOf(item?item.lines:(pre&&pre.lines)); if(!F.lines.length) F.lines=null; drawLnBtn();
   { const src=item||pre||null;
     F.trip=item?(item.trip||""):(pre&&pre.trip!=null?pre.trip:tripFor($("#fDate").value));
@@ -4272,6 +4329,13 @@ function save(){
   const lines=syncLineInst(liOK?F.lines:(F.lines||[]).map(l=>Object.assign({},l,{i:0})),{date,cat:F.cat,acct:F.acct,trip:F.trip||"",note:$("#fNote").value.trim()},oldL).lines;
   const item={id:ed?ed.id:uid(),type:F.type,amount,cat:F.cat,acct:F.acct,date,note:$("#fNote").value.trim(),ts:ed?(ed.ts||Date.now()):Date.now(),rid:"",del:0,lines,owe:oweA?{who:F.owe.who,a:oweA}:null,fx:F.fx?{c:F.fx,a:Math.max(0,evalExpr(F.expr)),r:fxRate()}:null,trip:F.trip||"",ord:ed&&ed.date===date&&ed.ord!=null?ed.ord:null,spread:F.spr&&(sprOK()||(ed&&ed.spread&&ed.date===date&&F.type==="exp"&&!F.rep))?1:0};
   let rules=S.settings.rec||[], ruleChange=false;
+  if(F.rep&&F.draft?.rule){
+    const old=F.draft.rule;
+    const rule=old.date===date&&old.fq===F.fq?old:recShape(F.fq,date);
+    saveSentenceRule({...item,rule});
+    AI.pending=AI.pending.filter(x=>x!==F.draft); renderAI();
+    closeSheet(); render(); return;
+  }
   if(F.rep){
     let r=ed&&ed.rid?rules.find(x=>x.id===ed.rid):null; const sh=recShape(F.fq||"m",date);
     if(!r){ r={id:uid().slice(-7),from:keyOf(date)}; if(sh.fq!=="m") r.fd=date; rules=rules.concat(r); }
@@ -4890,6 +4954,7 @@ function budgetToast(cat,before,after){
 }
 function commitDraft(p,ts){
   ensurePend(p.type,p.cat);
+  if(p.rule) return saveSentenceRule(p);
   const trip=p.trip!=null?p.trip:tripFor(p.date);
   if(p.type==="exp"&&!p.fx&&(p.lines||[]).some(lineInst)){
     const r=syncLineInst(p.lines,{date:p.date,cat:p.cat,acct:p.acct,trip,note:p.note},null);
@@ -5767,7 +5832,7 @@ document.addEventListener("keydown",e=>{ if(e.key==="Escape"&&!$("#chat").hidden
 function syncAIEntry(){ const on=!!AI.s; $("#aiBtn").hidden=!on; $("#aiReport").hidden=!on||!S.items.length; $("#aiRec").hidden=!on; }
 
 /* ---------- boot ---------- */
-const APP_VER="1.45.0";
+const APP_VER="1.46.0";
 $("#appVer").textContent="日日帳 v"+APP_VER;
 try{ ["rz:vlog","rzo:sr","ririzhang:siri"].forEach(k=>localStorage.removeItem(k)); sessionStorage.removeItem("rz:srdead"); }catch(e){}
 { const box=$("#accPick"), cur=document.documentElement.dataset.accent||"";
