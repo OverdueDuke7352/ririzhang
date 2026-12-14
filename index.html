@@ -3065,13 +3065,18 @@ function aiPrompt(extra,img){
   return "你是記帳助理，把輸入轉成記帳紀錄。\n"+
     "今天是 "+todayStr()+"（星期"+WEEK[d.getDay()]+"）。\n"+
     "支出分類："+names("exp")+"\n收入分類："+names("inc")+"\n"+
-    "支付方式："+accts().map(a=>a[0]).join("、")+(img?"；沒提到就用「"+defAcct()+"」。":"；逐筆判斷。acctText 抄錄這筆付款方式的原文，沒提就填空字串且 acct 固定現金，不沿用其他筆的付款方式。")+"\n"+
+    "支付方式："+accts().map(a=>a[0]).join("、")+(img?"；沒提到就用「"+defAcct()+"」。":"；逐筆判斷。LP（不分大小寫）代表 LINE Pay，只適用於該筆，acctText 請保留原文 LP，不要放進品名。acctText 抄錄這筆付款方式的原文，沒提就填空字串且 acct 固定現金，不沿用其他筆的付款方式。")+"\n"+
     (()=>{ const t=activeTrip(); return t&&t.cur!=="TWD"?"使用者正在旅行（"+t.name+"），當地貨幣是"+CUR[t.cur][2]+"（"+t.cur+"），1 "+t.cur+" ≈ "+t.rate+" 新台幣。金額若是"+CUR[t.cur][2]+"、或沒標幣別但明顯是當地消費，另外給 fx（原幣金額數字），amount 用匯率換算成新台幣整數。\n":""; })()+
     "規則：type 是 exp（支出）或 inc（收入）；amount 是新台幣正整數；cat 優先從對應清單挑（大致符合就用現有的，例如飲料、早餐都算餐飲）；都不適合就新創一個 2 到 4 個字、通用的分類名稱（例如寵物、保險、訂閱），並加上 icon，從 "+PICK.join("、")+" 挑最像的；完全看不出是什麼才用「其他」；note 是 2 到 8 個字的繁體中文品名；date 是 YYYY-MM-DD，「昨天」「上週五」這類要換算，沒提到就是今天；acct 從支付方式挑。\n"+
     "只回 JSON 陣列，例如 [{\"type\":\"exp\",\"cat\":\"餐飲\",\"amount\":180,\"note\":\"牛肉麵\",\"acct\":\"現金\",\"date\":\""+todayStr()+"\"}]。看不出任何金額就回 []。\n\n"+extra;
 }
 // 一句話的付款方式必須有原文依據。照片與對話維持各自的預設。
 function sentenceAcct(o,text,shared){
+  const hasLP=s=>/(?:^|[^a-z])lp(?![a-z])/i.test(s.normalize("NFKC"));
+  if(hasLP(text)&&(!shared||hasLP(String(o.acctText||"")))){
+    const line=accts().find(([name])=>/^linepay$/i.test(name.normalize("NFKC").replace(/\s/g,"")));
+    return line?line[0]:"行動支付";
+  }
   const norm=s=>s.normalize("NFKC").toLowerCase().replace(/\s/g,"");
   const input=norm(text), hint=typeof o.acctText==="string"?norm(o.acctText):input;
   if(!hint||!input.includes(hint)) return "現金";
@@ -3101,7 +3106,7 @@ function cleanAI(arr,text){
     if(!amount||amount>99999999) return null;
     const nc=typeof o.cat==="string"?o.cat.trim():"", cat=names.includes(nc)?nc:okNewCat(nc)&&nc!=="其他"&&names.length<40?(PEND_CAT[type+"|"+nc]=PICK.includes(o.icon)?o.icon:"tag",nc):(names.includes("其他")?"其他":names[0]);
     const shared=parts.length!==arr.length;
-    const source=shared||typeof o.acctText==="string"?text:parts[index];
+    const source=shared?text:parts[index];
     const acct=typeof text==="string"?sentenceAcct(o,source,shared):hasAcct(o.acct)?o.acct:defAcct();
     const date=okDate(o.date)||todayStr();
     const r={type,cat,amount,acct,date,note:String(o.note||"").trim().slice(0,40)}; if(lines) r.lines=lines; if(fx) r.fx=fx; return r;
@@ -4191,7 +4196,7 @@ function openSheet(item,pre,isDraft){
   const p=item?null:(pre||predict()), auto=!item&&!pre;
   F.editing=item||null; F.draft=isDraft?pre:null; F.armed=false; F.shut=false;
   F.type=item?item.type:(p.type||"exp"); F.cat=item?item.cat:(p.cat||null);
-  F.acct=item?(item.acct||"現金"):(p.acct&&(hasAcct(p.acct)||(isDraft&&p.acct==="現金"))?p.acct:defAcct());
+  F.acct=item?(item.acct||"現金"):(p.acct&&(hasAcct(p.acct)||(isDraft&&(p.acct==="現金"||p.acct==="行動支付")))?p.acct:defAcct());
   F.expr=item?String(item.amount):(p.amount?String(p.amount):"");
   F.pre=auto&&!!p.amount; F.autoNote=auto&&!!p.note; F.rep=!!(item&&item.rid); F.spr=!!(item&&item.spread); F.catLock=false; F.catBy=null; clearTimeout(F.catT); clearTimeout(CATAI.t); CATAI.tok++; catWait(false); closeCatEd();
   $("#fDate").value=item?item.date:(p.date||(S.view==="cal"&&S.selDay?S.selDay:(isCurMonth()?todayStr():S.y+"-"+p2(S.m)+"-01")));
@@ -5762,7 +5767,7 @@ document.addEventListener("keydown",e=>{ if(e.key==="Escape"&&!$("#chat").hidden
 function syncAIEntry(){ const on=!!AI.s; $("#aiBtn").hidden=!on; $("#aiReport").hidden=!on||!S.items.length; $("#aiRec").hidden=!on; }
 
 /* ---------- boot ---------- */
-const APP_VER="1.44.1";
+const APP_VER="1.45.0";
 $("#appVer").textContent="日日帳 v"+APP_VER;
 try{ ["rz:vlog","rzo:sr","ririzhang:siri"].forEach(k=>localStorage.removeItem(k)); sessionStorage.removeItem("rz:srdead"); }catch(e){}
 { const box=$("#accPick"), cur=document.documentElement.dataset.accent||"";
