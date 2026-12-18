@@ -3214,7 +3214,8 @@ function aiPrompt(extra,img){
     "只回 JSON 陣列，例如 [{\"type\":\"exp\",\"cat\":\"餐飲\",\"amount\":180,\"note\":\"牛肉麵\",\"acct\":\"現金\",\"date\":\""+todayStr()+"\"}]。看不出任何金額就回 []。\n\n"+extra;
 }
 // 英文兩端可接中文或金額，但不截取其他單字的一部分。
-const payNorm=s=>s.normalize("NFKC").toLowerCase().trim();
+const payText=s=>s.normalize("NFKC").replace(/[\u00ad\u200b-\u200f\u2060\ufeff]/g,"").trim();
+const payNorm=s=>payText(s).toLowerCase();
 function paymentNames(){
   const keys=[];
   for(const [name] of accts()){
@@ -3223,6 +3224,7 @@ function paymentNames(){
       const short=full.replace(/(?:信用卡|金融卡|簽帳卡|卡片|卡)$/,"").trim();
       if(short.length>=2) terms.add(short);
       const words=full.match(/[a-z]+/g)||[];
+      if(words.includes("cube")) terms.add("cube");
       if(words.length===1&&words[0].length>=2&&!/^(pay|card|bank|cash|visa|mastercard)$/.test(words[0])) terms.add(words[0]);
     }
     for(const term of terms){
@@ -3310,12 +3312,22 @@ function saveSentenceRule(p){
   Store.saveSettings(S.settings).catch(()=>{});
   applyRecurring();
 }
-function cleanAI(arr,text){
+// 送出前先從「品名＋付款簡稱＋金額」確認付款方式。分類、日期和收支仍沿用原本的辨識。
+function paymentSuffix(text,keys){
+  const m=payText(text).match(/^([\u3400-\u9fff]{0,20})\s*([a-z]{2,12})\s*(?:NT\$|\$)?(\d{1,3}(?:,\d{3})+|\d{1,8})(?:元|塊)?$/i);
+  if(!m) return null;
+  const acct=sentenceAcct({},m[2],false,keys||paymentNames());
+  if(acct==="現金"||!hasAcct(acct)) return null;
+  return {acct,word:m[2].toLowerCase(),item:m[1],amount:Number(m[3].replace(/,/g,""))};
+}
+function cleanAI(arr,text,payment){
   if(!Array.isArray(arr)) return [];
+  // 空列不應該讓單筆被當成多筆，否則會失去原句中的付款資訊。
+  if(typeof text==="string") arr=arr.filter(o=>o&&typeof o==="object"&&(+o.amount||+o.fx||o.lines?.length));
   const keys=typeof text==="string"?paymentNames():[];
   const parts=typeof text==="string"?text.split(/[，、；;。\n]+|,(?!\d{3}(?:\D|$))/).filter(v=>v.trim()):[];
   // 沒有標點、也沒逐筆引文時，只在每段各有一個吻合的金額時才以空格切分。
-  const chunks=arr.length>1&&parts.length===1?parts[0].trim().split(/\s+/):[];
+  const chunks=arr.length>1&&parts.length===1?payText(parts[0]).replace(/([^\d\s])\s+(?=\d+(?:\s|$))/g,"$1").split(/\s+/):[];
   const aligned=chunks.length===arr.length&&chunks.every((v,i)=>{
     const amounts=payNorm(v).replace(/,/g,"").match(/\d+(?:\.\d+)?/g);
     return amounts?.length===1&&+amounts[0]===Math.abs(+(arr[i]?.fx||arr[i]?.amount));
@@ -3338,10 +3350,17 @@ function cleanAI(arr,text){
     const quote=typeof o.source==="string"&&o.source.trim()&&text?.includes(o.source)?o.source:null;
     const source=arr.length===1?text:!shared?parts[index]:quote||text;
     const paySource=aligned?chunks[index]:source;
-    const acct=typeof text==="string"?sentenceAcct(o,paySource,arr.length>1&&shared&&paySource===text,keys):hasAcct(o.acct)?o.acct:defAcct();
+    const local=arr.length===1?payment:(paySource&&paySource!==text?paymentSuffix(paySource,keys):null);
+    const matched=local&&hasAcct(local.acct)&&local.amount===(fxA||amount);
+    const acct=matched?local.acct:typeof text==="string"?sentenceAcct(o,paySource,arr.length>1&&shared&&paySource===text,keys):hasAcct(o.acct)?o.acct:defAcct();
     const rule=typeof text==="string"&&!fx&&!lines&&(!shared||quote||arr.length===1)?sentenceRule(source):null;
     const date=rule?rule.date:okDate(o.date)||todayStr();
-    const r={type,cat,amount,acct,date,note:String(o.note||"").trim().slice(0,40)}; if(rule) r.rule=rule; if(lines) r.lines=lines; if(fx) r.fx=fx; return r;
+    let note=String(o.note||"").trim().slice(0,40);
+    if(matched){
+      const n=payNorm(note).replace(/\s/g,"");
+      if(!n||n===local.word||n===local.item+local.word||n===local.item+local.word+local.amount) note=local.item;
+    }
+    const r={type,cat,amount,acct,date,note}; if(rule) r.rule=rule; if(lines) r.lines=lines; if(fx) r.fx=fx; return r;
   }).filter(Boolean);
 }
 async function runAI(text,img,src){
@@ -3355,9 +3374,10 @@ async function runAI(text,img,src){
                   "如果是網購 App 的訂單畫面、一張圖裡有好幾張訂單，仍然整張記成一筆，但 lines 改成每張訂單一項：name 是商品（簡短），amount 用那張訂單實付的「訂單金額」，不要用劃掉的原價或商品單價。"
                  :"輸入：「"+text+"」";
   try{
+    const payment=img?null:paymentSuffix(text);
     const response=await AI.s.json(aiPrompt(extra,img),opts);
     if(opts.signal.aborted) return -1;
-    const list=cleanAI(response,img?undefined:text);
+    const list=cleanAI(response,img?undefined:text,payment);
     res=list.length;
     if(!list.length) magicNo();
     else { AI.pending=AI.pending.concat(list); if(!img) $("#aiIn").value=""; }
@@ -6011,7 +6031,7 @@ document.addEventListener("keydown",e=>{ if(e.key==="Escape"&&!$("#chat").hidden
 function syncAIEntry(){ const on=!!AI.s; $("#aiBtn").hidden=!on; $("#aiReport").hidden=!on||!S.items.length; $("#aiRec").hidden=!on; }
 
 /* ---------- boot ---------- */
-const APP_VER="1.48.1";
+const APP_VER="1.48.2";
 $("#appVer").textContent="日日帳 v"+APP_VER;
 try{ ["rz:vlog","rzo:sr","ririzhang:siri"].forEach(k=>localStorage.removeItem(k)); sessionStorage.removeItem("rz:srdead"); }catch(e){}
 { const box=$("#accPick"), cur=document.documentElement.dataset.accent||"";
