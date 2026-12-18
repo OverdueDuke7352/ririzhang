@@ -3208,27 +3208,52 @@ function aiPrompt(extra,img){
   return "你是記帳助理，把輸入轉成記帳紀錄。\n"+
     "今天是 "+todayStr()+"（星期"+WEEK[d.getDay()]+"）。\n"+
     "支出分類："+names("exp")+"\n收入分類："+names("inc")+"\n"+
-    "支付方式："+accts().map(a=>a[0]).join("、")+(img?"；沒提到就用「"+defAcct()+"」。":"；逐筆判斷。每筆另附 source 為該筆完整原文（照抄含週期及付款方式），每月、每週、每年固定收支只回一筆，不展開，不把週期寫進品名。薪資入帳為收入，代扣為支出。LP（不分大小寫）代表 LINE Pay，只適用於該筆，acctText 請保留原文 LP，不要放進品名。acctText 抄錄這筆付款方式的原文，沒提就填空字串且 acct 固定現金，不沿用其他筆的付款方式。")+"\n"+
+    "支付方式："+accts().map(a=>a[0]).join("、")+(img?"；沒提到就用「"+defAcct()+"」。":"；逐筆判斷。每筆另附 source 為該筆完整原文（照抄含週期及付款方式），每月、每週、每年固定收支只回一筆，不展開，不把週期寫進品名。薪資入帳為收入，代扣為支出。付款名稱不分大小寫、全半形，可緊接金額前後。只有付款方式和金額也要記一筆，分類其他、品名留空。LP（不分大小寫）代表 LINE Pay，只適用於該筆，acctText 請保留原文 LP，不要放進品名。acctText 抄錄這筆付款方式的原文，沒提就填空字串且 acct 固定現金，不沿用其他筆的付款方式。")+"\n"+
     (()=>{ const t=activeTrip(); return t&&t.cur!=="TWD"?"使用者正在旅行（"+t.name+"），當地貨幣是"+CUR[t.cur][2]+"（"+t.cur+"），1 "+t.cur+" ≈ "+t.rate+" 新台幣。金額若是"+CUR[t.cur][2]+"、或沒標幣別但明顯是當地消費，另外給 fx（原幣金額數字），amount 用匯率換算成新台幣整數。\n":""; })()+
     "規則：type 是 exp（支出）或 inc（收入）；amount 是新台幣正整數；cat 優先從對應清單挑（大致符合就用現有的，例如飲料、早餐都算餐飲）；都不適合就新創一個 2 到 4 個字、通用的分類名稱（例如寵物、保險、訂閱），並加上 icon，從 "+PICK.join("、")+" 挑最像的；完全看不出是什麼才用「其他」；note 是 2 到 8 個字的繁體中文品名；date 是 YYYY-MM-DD，「昨天」「上週五」這類要換算，沒提到就是今天；acct 從支付方式挑。\n"+
     "只回 JSON 陣列，例如 [{\"type\":\"exp\",\"cat\":\"餐飲\",\"amount\":180,\"note\":\"牛肉麵\",\"acct\":\"現金\",\"date\":\""+todayStr()+"\"}]。看不出任何金額就回 []。\n\n"+extra;
 }
+// 英文兩端可接中文或金額，但不截取其他單字的一部分。
+const payNorm=s=>s.normalize("NFKC").toLowerCase().trim();
+function paymentNames(){
+  const keys=[];
+  for(const [name] of accts()){
+    const full=payNorm(name), terms=new Set([full]);
+    if(!DEFAULT_ACCTS.some(a=>a[0]===name)){
+      const short=full.replace(/(?:信用卡|金融卡|簽帳卡|卡片|卡)$/,"").trim();
+      if(short.length>=2) terms.add(short);
+      const words=full.match(/[a-z]+/g)||[];
+      if(words.length===1&&words[0].length>=2&&!/^(pay|card|bank|cash|visa|mastercard)$/.test(words[0])) terms.add(words[0]);
+    }
+    for(const term of terms){
+      const key=term.replace(/\s/g,"");
+      if(!key||/^\d+$/.test(key)) continue;
+      const literal=Array.from(key,c=>c.replace(/[.*+?^{}$()|[\]\\]/g,"\\$&")).join("\\s*");
+      const before=/^[a-z]/.test(key)?"(?:^|[^a-z])":/^\d/.test(key)?"(?:^|\\D)":"";
+      const after=/[a-z]$/.test(key)?"(?![a-z])":/\d$/.test(key)?"(?!\\d)":"";
+      keys.push({name,re:new RegExp(before+literal+after,"u"),score:key.length*2+(term===full?1:0)});
+    }
+  }
+  return keys.sort((a,b)=>b.score-a.score);
+}
 // 一句話的付款方式必須有原文依據。照片與對話維持各自的預設。
-function sentenceAcct(o,text,shared){
+function sentenceAcct(o,text,shared,keys){
   const hasLP=s=>/(?:^|[^a-z])lp(?![a-z])/i.test(s.normalize("NFKC"));
   if(hasLP(text)&&(!shared||hasLP(String(o.acctText||"")))){
     const line=accts().find(([name])=>/^linepay$/i.test(name.normalize("NFKC").replace(/\s/g,"")));
     return line?line[0]:"行動支付";
   }
-  const norm=s=>s.normalize("NFKC").toLowerCase().replace(/\s/g,"");
-  const input=norm(text), hint=typeof o.acctText==="string"?norm(o.acctText):input;
-  if(!hint||!input.includes(hint)) return "現金";
-  const methods=accts().map(a=>a[0]).filter(n=>hint.includes(norm(n)));
-  if(methods.includes(o.acct)) return o.acct;
-  if(shared&&typeof o.acctText!=="string"&&(!hasAcct(o.acct)||o.acct==="現金")) return "現金";
-  if(methods.length===1) return methods[0];
+  const input=payNorm(text);
+  // 無法分出各筆原文時，不能把同一句的付款方式套到每一筆。
+  const hint=shared?payNorm(typeof o.acctText==="string"?o.acctText:hasAcct(o.acct)?o.acct:""):input;
+  if(!hint||!input.replace(/\s/g,"").includes(hint.replace(/\s/g,""))) return "現金";
+  const hits=keys.filter(k=>k.re.test(hint)&&(!shared||k.re.test(input)));
+  if(hits.length){
+    const best=new Set(hits.filter(k=>k.score===hits[0].score).map(k=>k.name));
+    return best.size===1?hits[0].name:"現金";
+  }
   const aliases=[["信用卡",/刷(?:了)?卡|刷信用|卡付|creditcard/],["銀行轉帳",/轉帳|轉賬|匯款|匯入|匯出/],["行動支付",/支付寶|街口|(?:line|apple|google|台灣|samsung)pay|全支付|悠遊付/]];
-  const matches=aliases.filter(([name,re])=>hasAcct(name)&&re.test(hint));
+  const matches=aliases.filter(([name,re])=>hasAcct(name)&&re.test(hint.replace(/\s/g,"")));
   return matches.find(([name])=>name===o.acct)?.[0]||(matches.length===1?matches[0][0]:"現金");
 }
 // 只有原句明確指定的週期才建立規則，日期仍交給既有 recDays 處理短月。
@@ -3287,7 +3312,14 @@ function saveSentenceRule(p){
 }
 function cleanAI(arr,text){
   if(!Array.isArray(arr)) return [];
-  const parts=typeof text==="string"?text.split(/[，,、；;。\n]+/).filter(v=>v.trim()):[];
+  const keys=typeof text==="string"?paymentNames():[];
+  const parts=typeof text==="string"?text.split(/[，、；;。\n]+|,(?!\d{3}(?:\D|$))/).filter(v=>v.trim()):[];
+  // 沒有標點、也沒逐筆引文時，只在每段各有一個吻合的金額時才以空格切分。
+  const chunks=arr.length>1&&parts.length===1?parts[0].trim().split(/\s+/):[];
+  const aligned=chunks.length===arr.length&&chunks.every((v,i)=>{
+    const amounts=payNorm(v).replace(/,/g,"").match(/\d+(?:\.\d+)?/g);
+    return amounts?.length===1&&+amounts[0]===Math.abs(+(arr[i]?.fx||arr[i]?.amount));
+  });
   return arr.slice(0,12).map((o,index)=>{
     if(!o||typeof o!=="object") return null;
     const type=o.type==="inc"?"inc":"exp", names=(S.settings.cats[type]||[]).map(c=>c[0]);
@@ -3305,7 +3337,8 @@ function cleanAI(arr,text){
     const shared=parts.length!==arr.length;
     const quote=typeof o.source==="string"&&o.source.trim()&&text?.includes(o.source)?o.source:null;
     const source=arr.length===1?text:!shared?parts[index]:quote||text;
-    const acct=typeof text==="string"?sentenceAcct(o,source,shared):hasAcct(o.acct)?o.acct:defAcct();
+    const paySource=aligned?chunks[index]:source;
+    const acct=typeof text==="string"?sentenceAcct(o,paySource,arr.length>1&&shared&&paySource===text,keys):hasAcct(o.acct)?o.acct:defAcct();
     const rule=typeof text==="string"&&!fx&&!lines&&(!shared||quote||arr.length===1)?sentenceRule(source):null;
     const date=rule?rule.date:okDate(o.date)||todayStr();
     const r={type,cat,amount,acct,date,note:String(o.note||"").trim().slice(0,40)}; if(rule) r.rule=rule; if(lines) r.lines=lines; if(fx) r.fx=fx; return r;
@@ -5978,7 +6011,7 @@ document.addEventListener("keydown",e=>{ if(e.key==="Escape"&&!$("#chat").hidden
 function syncAIEntry(){ const on=!!AI.s; $("#aiBtn").hidden=!on; $("#aiReport").hidden=!on||!S.items.length; $("#aiRec").hidden=!on; }
 
 /* ---------- boot ---------- */
-const APP_VER="1.48.0";
+const APP_VER="1.48.1";
 $("#appVer").textContent="日日帳 v"+APP_VER;
 try{ ["rz:vlog","rzo:sr","ririzhang:siri"].forEach(k=>localStorage.removeItem(k)); sessionStorage.removeItem("rz:srdead"); }catch(e){}
 { const box=$("#accPick"), cur=document.documentElement.dataset.accent||"";
