@@ -3218,14 +3218,24 @@ const payText=s=>s.normalize("NFKC").replace(/[\u00ad\u200b-\u200f\u2060\ufeff]/
 const payNorm=s=>payText(s).toLowerCase();
 function paymentNames(){
   const keys=[];
-  for(const [name] of accts()){
+  for(const [name,icon] of accts()){
     const full=payNorm(name), terms=new Set([full]);
     if(!DEFAULT_ACCTS.some(a=>a[0]===name)){
       const short=full.replace(/(?:信用卡|金融卡|簽帳卡|卡片|卡)$/,"").trim();
       if(short.length>=2) terms.add(short);
+      const card=icon==="card"||/卡|card/.test(full);
       const words=full.match(/[a-z]+/g)||[];
-      if(words.includes("cube")) terms.add("cube");
-      if(words.length===1&&words[0].length>=2&&!/^(pay|card|bank|cash|visa|mastercard)$/.test(words[0])) terms.add(words[0]);
+      if(card||words.length===1) for(const word of words){
+        if(word.length>=2&&!/^(pay|card|bank|cash|visa|mastercard|debit|credit|line|apple|google)$/.test(word)) terms.add(word);
+      }
+      if(card){
+        // 從卡名取出發卡行，保留完整名稱在同一組候選中。
+        const issuer=short.match(/^[\u3400-\u9fff]+/)?.[0]?.replace(/(?:商業)?銀行.*$|信用卡$/,"");
+        if(issuer?.length>=2&&!/^(信用|金融|簽帳|銀行|行動支付)$/.test(issuer)){
+          terms.add(issuer); terms.add(issuer+"卡");
+          if(issuer.length>2&&issuer.length<=4){ terms.add(issuer.slice(0,2)); terms.add(issuer.slice(0,2)+"卡"); }
+        }
+      }
     }
     for(const term of terms){
       const key=term.replace(/\s/g,"");
@@ -3233,7 +3243,7 @@ function paymentNames(){
       const literal=Array.from(key,c=>c.replace(/[.*+?^{}$()|[\]\\]/g,"\\$&")).join("\\s*");
       const before=/^[a-z]/.test(key)?"(?:^|[^a-z])":/^\d/.test(key)?"(?:^|\\D)":"";
       const after=/[a-z]$/.test(key)?"(?![a-z])":/\d$/.test(key)?"(?!\\d)":"";
-      keys.push({name,re:new RegExp(before+literal+after,"u"),score:key.length*2+(term===full?1:0)});
+      keys.push({name,re:new RegExp(before+"("+literal+")"+after,"u"),score:key.length*2+(term===full?1:0)});
     }
   }
   return keys.sort((a,b)=>b.score-a.score);
@@ -3314,11 +3324,65 @@ function saveSentenceRule(p){
 }
 // 送出前先從「品名＋付款簡稱＋金額」確認付款方式。分類、日期和收支仍沿用原本的辨識。
 function paymentSuffix(text,keys){
-  const m=payText(text).match(/^([\u3400-\u9fff]{0,20})\s*([a-z]{2,12})\s*(?:NT\$|\$)?(\d{1,3}(?:,\d{3})+|\d{1,8})(?:元|塊)?$/i);
+  const m=payText(text).match(/^(.+?)\s*(?:NT\$|\$)?(\d{1,3}(?:,\d{3})+|\d{1,8})(?:元|塊)?$/i);
   if(!m) return null;
-  const acct=sentenceAcct({},m[2],false,keys||paymentNames());
-  if(acct==="現金"||!hasAcct(acct)) return null;
-  return {acct,word:m[2].toLowerCase(),item:m[1],amount:Number(m[3].replace(/,/g,""))};
+  keys=keys||paymentNames();
+  const body=payNorm(m[1]),acct=sentenceAcct({},body,false,keys);
+  const token=paymentToken(body,acct,keys);
+  if(!token||!hasAcct(acct)) return null;
+  const item=m[1].trim().slice(0,token.start)+m[1].trim().slice(token.end);
+  return {acct,item:item.trim(),amount:Number(m[2].replace(/,/g,""))};
+}
+function paymentToken(body,acct,keys){
+  const lp=/(?:^|[^a-z])(lp)(?![a-z])/.exec(body);
+  const hit=lp&&/行動支付|line\s*pay/i.test(acct)?lp:keys.find(k=>k.name===acct&&k.re.test(body))?.re.exec(body);
+  if(!hit) return null;
+  const end=hit.index+hit[0].length;
+  return {start:end-hit[1].length,end,word:hit[1]};
+}
+function merchantNote(note,acct,source,keys){
+  const token=paymentToken(payNorm(note),acct,keys);
+  if(!token||!payNorm(source).replace(/\s/g,"").includes(token.word.replace(/\s/g,""))) return note;
+  const raw=payText(note);
+  return (raw.slice(0,token.start)+raw.slice(token.end)).trim();
+}
+const merchantKey=(type,note)=>type+"|"+payNorm(note).replace(/\s+/g," ");
+async function rememberMerchants(list,keys){
+  // 只在本機比對，手動選擇優先。付款方式不從歷史推測。
+  const wanted=new Map(), manual=new Map();
+  for(const [key,v] of Object.entries(catMemo())){
+    if(!v?.u) continue;
+    const [type,...rest]=key.split("|");
+    if(!["exp","inc"].includes(type)||!S.settings.cats[type].some(c=>c[0]===v.c)) continue;
+    const note=rest.join("|");
+    manual.set(merchantKey(type,note),v.c);
+    const acct=sentenceAcct({},note,false,keys);
+    if(acct!=="現金"){
+      const short=merchantKey(type,merchantNote(note,acct,note,keys));
+      if(!manual.has(short)) manual.set(short,v.c);
+    }
+  }
+  for(const row of list){
+    if(!row.note) continue;
+    const key=merchantKey(row.type,row.note);
+    if(manual.has(key)){ row.cat=manual.get(key); continue; }
+    if(!wanted.has(key)) wanted.set(key,[]);
+    wanted.get(key).push(row);
+  }
+  if(!wanted.size) return;
+  const prior=new Map(), months=await Store.allMonths().catch(()=>H.docs);
+  const targets=[...wanted.keys()].map(k=>k.slice(4));
+  for(const doc of Object.values(months)) for(const i of itemsOf(doc)){
+    if(typeof i.note!=="string"||!i.note||i.cat==="其他"||!["exp","inc"].includes(i.type)) continue;
+    let key=merchantKey(i.type,i.note);
+    if(!wanted.has(key)&&i.acct&&i.acct!=="現金"&&targets.some(n=>key.includes(n))){
+      key=merchantKey(i.type,merchantNote(i.note,i.acct,i.note,keys));
+    }
+    if(!wanted.has(key)||!S.settings.cats[i.type].some(c=>c[0]===i.cat)) continue;
+    const old=prior.get(key);
+    if(!old||i.date>old.date||(i.date===old.date&&+i.ts>+old.ts)) prior.set(key,i);
+  }
+  for(const [key,i] of prior) for(const row of wanted.get(key)) row.cat=i.cat;
 }
 function cleanAI(arr,text,payment){
   if(!Array.isArray(arr)) return [];
@@ -3356,9 +3420,9 @@ function cleanAI(arr,text,payment){
     const rule=typeof text==="string"&&!fx&&!lines&&(!shared||quote||arr.length===1)?sentenceRule(source):null;
     const date=rule?rule.date:okDate(o.date)||todayStr();
     let note=String(o.note||"").trim().slice(0,40);
-    if(matched){
-      const n=payNorm(note).replace(/\s/g,"");
-      if(!n||n===local.word||n===local.item+local.word||n===local.item+local.word+local.amount) note=local.item;
+    if(typeof text==="string"&&acct!=="現金"){
+      note=merchantNote(note,acct,paySource,keys);
+      if(matched&&(!note||payNorm(note).replace(/\s/g,"")===payNorm(local.item).replace(/\s/g,"")+local.amount)) note=local.item;
     }
     const r={type,cat,amount,acct,date,note}; if(rule) r.rule=rule; if(lines) r.lines=lines; if(fx) r.fx=fx; return r;
   }).filter(Boolean);
@@ -3378,6 +3442,8 @@ async function runAI(text,img,src){
     const response=await AI.s.json(aiPrompt(extra,img),opts);
     if(opts.signal.aborted) return -1;
     const list=cleanAI(response,img?undefined:text,payment);
+    if(!img&&list.length) await rememberMerchants(list,paymentNames());
+    if(opts.signal.aborted) return -1;
     res=list.length;
     if(!list.length) magicNo();
     else { AI.pending=AI.pending.concat(list); if(!img) $("#aiIn").value=""; }
@@ -4534,6 +4600,7 @@ function save(){
   if(F.rep&&F.draft?.rule){
     const old=F.draft.rule;
     const rule=old.date===date&&old.fq===F.fq?old:recShape(F.fq,date);
+    if(F.catLock&&item.note) catLearn(item.type,item.note,item.cat);
     saveSentenceRule({...item,rule});
     AI.pending=AI.pending.filter(x=>x!==F.draft); renderAI();
     closeSheet(); render(); return;
@@ -4549,7 +4616,7 @@ function save(){
     ruleChange=true;
   } else if(ed&&ed.rid){ rules=rules.filter(x=>x.id!==ed.rid); ruleChange=true; }
   if(ed&&(ed.id!==item.id||keyOf(ed.date)!==keyOf(date))) delItem(ed);
-  const fixCat=!ed&&!F.catLock&&F.catBy!=="ai"&&F.catBy!=="sure"&&!F.rep&&AI.s&&item.note.length>=2&&!catSure(item.type,item.note);
+  const fixCat=!ed&&!F.draft&&!F.catLock&&F.catBy!=="ai"&&F.catBy!=="sure"&&!F.rep&&AI.s&&item.note.length>=2&&!catSure(item.type,item.note);
   if(F.catLock&&item.note) catLearn(item.type,item.note,item.cat);
   { const a=attCommit(); if(a) item.att=a; }
   recDone.add(item.id); addItem(item);
@@ -4597,6 +4664,7 @@ function aiCat(type,note){
     "icon 從這些挑最像的："+PICK.join("、")+"\n只回 JSON，例如 {\"cat\":\"寵物\",\"icon\":\"paw\"}";
   return CATAI.p[key]=AI.s.json(q,{modelTier:"quick"}).then(o=>{
     if(!o||typeof o!=="object") return null;
+    if(m[key]?.u) return m[key].c;
     const c=take(o.cat,o.icon); if(c||o.cat==="其他"){ m[key]=names.includes(c)||!c?(c||"其他"):{c,i:PEND_CAT[type+"|"+c]}; const ks=Object.keys(m); if(ks.length>400) delete m[ks[0]]; try{ localStorage.setItem("ririzhang:catAI",JSON.stringify(m)); }catch(e){} }
     return c;
   }).catch(()=>null).finally(()=>{ delete CATAI.p[key]; });
@@ -6031,7 +6099,7 @@ document.addEventListener("keydown",e=>{ if(e.key==="Escape"&&!$("#chat").hidden
 function syncAIEntry(){ const on=!!AI.s; $("#aiBtn").hidden=!on; $("#aiReport").hidden=!on||!S.items.length; $("#aiRec").hidden=!on; }
 
 /* ---------- boot ---------- */
-const APP_VER="1.48.2";
+const APP_VER="1.48.3";
 $("#appVer").textContent="日日帳 v"+APP_VER;
 try{ ["rz:vlog","rzo:sr","ririzhang:siri"].forEach(k=>localStorage.removeItem(k)); sessionStorage.removeItem("rz:srdead"); }catch(e){}
 { const box=$("#accPick"), cur=document.documentElement.dataset.accent||"";
